@@ -1,14 +1,12 @@
 ---
 id: "00"
 title: Life Hub Product Core
-status: proposed
+status: approved
 owner: Ben (product owner)
 last_reviewed: 2026-12-24
 ---
 
 # 00 — Life Hub Product Core
-
-*Proposed. It becomes the Life Hub's product core when the product owner approves it.*
 
 ## What the Life Hub is
 
