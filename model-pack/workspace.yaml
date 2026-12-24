@@ -1,0 +1,15 @@
+# The settings of your Life Hub. Every setting that is not here has its default.
+name: Life Hub
+
+# Search by meaning is off. Search by name and by words works without it.
+embedding:
+  provider: none
+
+# warn: a change that an agent proposes without a context is logged. require: it is refused.
+context:
+  gate: warn
+
+# Markdown exports, for example from Notion or Drive. Off until you set the folder that holds them.
+# connectors:
+#   vault:
+#     root: vault
