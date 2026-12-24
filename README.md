@@ -4,7 +4,7 @@ A household's own knowledge graph, on the same platform as CAI: what the househo
 
 You ask an agent "when does my dishwasher warranty end?", the graph says which paper to read, and the agent reads it.
 
-> **Status:** a scaffold. There is no user interface, no connector to another app and no published image yet.
+> **Status:** a scaffold. It can list what is in Home Assistant ([how to connect it](container/README.md#connect-home-assistant)). There is no user interface and no published image yet.
 
 | Folder | What |
 | --- | --- |

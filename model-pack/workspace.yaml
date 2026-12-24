@@ -9,7 +9,12 @@ embedding:
 context:
   gate: warn
 
-# Markdown exports, for example from Notion or Drive. Off until you set the folder that holds them.
+# The apps that the Life Hub reads. Each one is off until you set it up here.
 # connectors:
+#   # The names of areas, devices and automations in Home Assistant, with a link to each.
+#   home-assistant:
+#     url: http://homeassistant.local:8123
+#     secret: home_assistant_token      # the name of the secret file with the access token
+#   # Markdown exports, for example from Notion or Drive.
 #   vault:
 #     root: vault
