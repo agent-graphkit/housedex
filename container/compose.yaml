@@ -1,0 +1,35 @@
+# An example. Make the token first, in the folder of this file:
+#   openssl rand -hex 32 > lifehub_token
+# Then: docker compose up --detach
+services:
+  lifehub:
+    image: lifehub
+    build:
+      context: ../../..
+      dockerfile: apps/lifehub/container/Dockerfile
+    container_name: lifehub
+    restart: unless-stopped
+    environment:
+      # The names that other containers may use for this one. Leave it out to keep caid inside the container.
+      LIFEHUB_HOSTS: lifehub
+      LIFEHUB_DATABASE_MEMORY_MB: "256"
+    secrets:
+      - lifehub_token
+    volumes:
+      - lifehub_data:/data
+    # Do not add `ports:`. The connection is not encrypted and there are no accounts.
+    networks:
+      - lifehub
+    mem_limit: 1g
+
+networks:
+  # No way out to the internet. Attach the containers that may call the Life Hub.
+  lifehub:
+    internal: true
+
+volumes:
+  lifehub_data:
+
+secrets:
+  lifehub_token:
+    file: ./lifehub_token

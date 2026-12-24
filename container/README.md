@@ -1,0 +1,106 @@
+# The Life Hub in a container
+
+The image holds everything the Life Hub needs, so it starts without internet. It is not published yet; you build it yourself, on 64-bit Intel/AMD or 64-bit ARM.
+
+## Run it
+
+From the repository root:
+
+```sh
+docker build --file apps/lifehub/container/Dockerfile --tag lifehub .
+docker run --detach --name lifehub --restart unless-stopped --volume lifehub_data:/data lifehub
+```
+
+The first start creates a workspace from the starting model on the volume. A later start, or a newer image, does not change your model or your settings.
+
+This is all an agent on the same machine needs. Connect it to the MCP server inside the container, for example in Claude Code:
+
+```sh
+claude mcp add lifehub -- docker exec -i lifehub lifehub-mcp
+```
+
+## Decide what agents propose
+
+Agents propose, and only a person accepts or rejects. There is no screen for that yet. Until there is, this lists what waits:
+
+```sh
+docker exec -i lifehub node --input-type=module - <<'JS'
+import { readFileSync } from "node:fs";
+const { port, token } = JSON.parse(readFileSync("/data/.state/caid.json", "utf8"));
+const reply = await fetch(`http://127.0.0.1:${port}/review`, { headers: { authorization: `Bearer ${token}` } });
+for (const { id, kind, title } of (await reply.json()).items) console.log(id, kind, title ?? "");
+JS
+```
+
+And this decides one item. Set `ID`, and `confirm` or `reject`:
+
+```sh
+docker exec -i -e ID=<id> -e DECISION=confirm lifehub node --input-type=module - <<'JS'
+import { readFileSync } from "node:fs";
+const { port, token } = JSON.parse(readFileSync("/data/.state/caid.json", "utf8"));
+const reply = await fetch(`http://127.0.0.1:${port}/review/${encodeURIComponent(process.env.ID)}/decide`, {
+  method: "POST",
+  headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+  body: JSON.stringify({ decision: process.env.DECISION }),
+});
+console.log(reply.status, await reply.text());
+JS
+```
+
+An agent that may run commands on your machine could do the same. The rule steers agents that use the tools they were given; it is no lock.
+
+## Let another container call it
+
+By default nothing outside the container can reach the Life Hub's HTTP API. To let other containers in, give it the names they may use and a token. [`compose.yaml`](compose.yaml) is a complete example.
+
+- **Keep the network private.** Do not publish the port with `ports:` or `--publish`. The connection is not encrypted and there are no accounts: whoever has the token can do everything a person can.
+- **The token** has at least 32 characters and comes from a file, `/run/secrets/lifehub_token`. The process in the container runs as user 1000 and must be able to read it. Callers send it as `Authorization: Bearer <token>`.
+- **Any other host name is refused**, also with the right token.
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `LIFEHUB_HOSTS` | The names other containers may use, separated by commas | None: reachable only inside the container |
+| `LIFEHUB_TOKEN_FILE` | The file with the token | `/run/secrets/lifehub_token` |
+| `LIFEHUB_DATABASE_MEMORY_MB` | The most memory the database uses for its pages, at least 64 | 256 |
+
+All other settings are in `workspace.yaml` on the volume.
+
+## Keep it safe
+
+Everything is on the volume at `/data`: the model and settings, the graph (`.state/`) and the backups (`backups/`). The Life Hub makes a backup every day. The backups are on the same volume, so copy them elsewhere too.
+
+```sh
+docker exec lifehub lifehub backup                                    # a backup now
+docker stop lifehub                                                   # a restore needs it stopped
+docker run --rm --volume lifehub_data:/data lifehub lifehub restore   # the latest backup, or name one
+docker start lifehub
+```
+
+- **Update:** build the new image, remove the container and run it again with the same volume.
+- **One container per volume.** A second one on the same volume does not start.
+- **A folder instead of a volume** works when user 1000 can write to it.
+
+## Markdown exports
+
+The Life Hub can read a folder with Markdown files, for example an export from Notion or Drive. Put the folder on the volume and set `connectors.vault.root` in `workspace.yaml`. Unlike the connectors that will come, this one keeps the words of each file in the graph, sorted and without their order, so that search finds them. Leave it off for text that you do not want there.
+
+## Measured
+
+`node apps/lifehub/container/measure.ts` measures an image, with the container limited to 2 processor cores and 2 GB of memory.
+
+| | Target | Measured on December 24, 2026 |
+| --- | --- | --- |
+| First start, on an empty volume | None | 0.51 s |
+| Later start, opening the database included | Under 2 s for the database alone | 0.30 s |
+| Memory when idle, after the start | Under 300 MB | 112 MiB |
+| Memory when idle, after 100 contexts | Under 300 MB | 149 MiB |
+
+The machine was a cloud server with an Intel Xeon at 2.30 GHz. The graph was the fictional household, with 19 nodes and 17 links. That is much smaller than a real household's graph, and an old laptop or a small ARM board is slower, so measure again on your own device.
+
+## Test the image
+
+```sh
+LIFEHUB_IMAGE=lifehub npx vitest run apps/lifehub/container
+```
+
+CI builds the image and runs these tests on both processor types. It publishes nothing.
