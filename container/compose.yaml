@@ -15,17 +15,22 @@ services:
       LIFEHUB_DATABASE_MEMORY_MB: "256"
     secrets:
       - lifehub_token
+      # For Home Assistant (README.md, Connect Home Assistant). Also remove the # at the two other places below.
+      # - home_assistant_token
     volumes:
       - lifehub_data:/data
     # Do not add `ports:`. The connection is not encrypted and there are no accounts.
     networks:
       - lifehub
+      # - home
     mem_limit: 1g
 
 networks:
   # No way out to the internet. Attach the containers that may call the Life Hub.
   lifehub:
     internal: true
+  # A way to Home Assistant on your local network. It is a way to the internet too.
+  # home:
 
 volumes:
   lifehub_data:
@@ -33,3 +38,5 @@ volumes:
 secrets:
   lifehub_token:
     file: ./lifehub_token
+  # home_assistant_token:
+  #   file: ./home_assistant_token

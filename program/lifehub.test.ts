@@ -83,14 +83,26 @@ describe("the container's settings", () => {
   };
 
   it("stays on loopback, with a fixed memory limit, when nothing is set", () => {
-    expect(fromEnvironment({})).toEqual({ databaseMemory: 256 * 1024 * 1024 });
+    expect(fromEnvironment({})).toEqual({ databaseMemory: 256 * 1024 * 1024, secret: expect.any(Function) });
   });
 
   it("listens for the named hosts with the token from the secret file", () => {
     expect(fromEnvironment({ LIFEHUB_HOSTS: "lifehub, lifehub.home", LIFEHUB_TOKEN_FILE: secret(`${TOKEN}\n`), LIFEHUB_DATABASE_MEMORY_MB: "128" })).toEqual({
       databaseMemory: 128 * 1024 * 1024,
+      secret: expect.any(Function),
       listen: { address: "0.0.0.0", hosts: ["lifehub", "lifehub.home"], token: TOKEN },
     });
+  });
+
+  it("reads a connector's secret from the file with its name, and from no other folder", async () => {
+    const dir = temp();
+    writeFileSync(join(dir, "home_assistant_token"), `${TOKEN}\n`);
+    mkdirSync(join(dir, "a-folder"));
+    const secret = fromEnvironment({ LIFEHUB_SECRETS_DIR: dir }).secret!;
+    expect(await secret("home_assistant_token")).toBe(TOKEN);
+    expect(await secret("other")).toBeUndefined();
+    await expect(secret("a-folder")).rejects.toMatchObject({ kind: "access" });
+    for (const name of ["../token", "/etc/hostname", "..", "a/b"]) await expect(secret(name), name).rejects.toMatchObject({ kind: "settings" });
   });
 
   it("names the variable or the file when a value cannot work", () => {

@@ -61,6 +61,7 @@ By default nothing outside the container can reach the Life Hub's HTTP API. To l
 | --- | --- | --- |
 | `LIFEHUB_HOSTS` | The names other containers may use, separated by commas | None: reachable only inside the container |
 | `LIFEHUB_TOKEN_FILE` | The file with the token | `/run/secrets/lifehub_token` |
+| `LIFEHUB_SECRETS_DIR` | The folder with the secret files that connectors name | `/run/secrets` |
 | `LIFEHUB_DATABASE_MEMORY_MB` | The most memory the database uses for its pages, at least 64 | 256 |
 
 All other settings are in `workspace.yaml` on the volume.
@@ -80,9 +81,39 @@ docker start lifehub
 - **One container per volume.** A second one on the same volume does not start.
 - **A folder instead of a volume** works when user 1000 can write to it.
 
+## Connect Home Assistant
+
+The Life Hub can list the areas, devices and automations of Home Assistant, each with its name and a link to its page. It reads no states, sensor values or locations, and it changes nothing there. Version 2026.9 or later is best: it also lists the parts of a device.
+
+1. In Home Assistant, open your profile, then **Security**, and create a **long-lived access token**. The user does not need to be an administrator.
+2. Put the token in a file on the host. User 1000 must be able to read it, and nobody else needs to. Mount it when you run the container:
+
+   ```sh
+   docker run --detach --name lifehub --restart unless-stopped --volume lifehub_data:/data \
+     --volume "$PWD/home_assistant_token:/run/secrets/home_assistant_token:ro" lifehub
+   ```
+
+3. Add this to `workspace.yaml` on the volume:
+
+   ```yaml
+   connectors:
+     home-assistant:
+       url: http://192.0.2.10:8123                  # where the container reaches Home Assistant
+       link_url: http://homeassistant.local:8123    # where you open it, when that is another address
+       secret: home_assistant_token                 # the name of the secret file
+   ```
+
+4. Run it: `docker exec lifehub lifehub ingest run`. After that it runs each time the container starts and each time you give this command. There is no schedule yet.
+
+Each item becomes a source, and nothing enters the review queue. Link one to a thing in your graph, such as the dishwasher, and `get_context` shows its page. With a [mapping](../../../blueprint/features/FEAT-077-connector-interface.md#mapping-syntax) the Life Hub also proposes entities, for example a place for each area.
+
+When an item is missing in two runs in a row, its source is marked as gone. Nothing is deleted. An automation that you wrote in YAML without an `id` is not listed.
+
+The container needs a network on which it can reach Home Assistant. The one in `compose.yaml` has no way out, so follow the comments there. If your Home Assistant uses `https` with its own certificate authority, mount that certificate and name it in `NODE_EXTRA_CA_CERTS`.
+
 ## Markdown exports
 
-The Life Hub can read a folder with Markdown files, for example an export from Notion or Drive. Put the folder on the volume and set `connectors.vault.root` in `workspace.yaml`. Unlike the connectors that will come, this one keeps the words of each file in the graph, sorted and without their order, so that search finds them. Leave it off for text that you do not want there.
+The Life Hub can read a folder with Markdown files, for example an export from Notion or Drive. Put the folder on the volume and set `connectors.vault.root` in `workspace.yaml`. Unlike the Home Assistant connector, this one keeps the words of each file in the graph, sorted and without their order, so that search finds them. Leave it off for text that you do not want there.
 
 ## Measured
 

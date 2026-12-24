@@ -10,5 +10,6 @@
 **/node_modules
 **/.state
 **/*.test.ts
-# The token of compose.yaml must never reach a build.
+# The tokens of compose.yaml must never reach a build.
 **/lifehub_token
+**/home_assistant_token
