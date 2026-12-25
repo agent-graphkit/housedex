@@ -111,6 +111,33 @@ When an item is missing in two runs in a row, its source is marked as gone. Noth
 
 The container needs a network on which it can reach Home Assistant. The one in `compose.yaml` has no way out, so follow the comments there. If your Home Assistant uses `https` with its own certificate authority, mount that certificate and name it in `NODE_EXTRA_CA_CERTS`.
 
+## Connect Actual Budget
+
+The Life Hub can list the accounts, budget categories and schedules of one budget in Actual Budget, and the payments that you tag, each with its name and a link. The graph gets no amount and no balance, and nothing changes in Actual. It needs Actual Budget 26.12.0 or later, and a budget without end-to-end encryption.
+
+1. In Actual, open **Settings**, **General**, **Security**, **API keys**, and add a key for your household budget. Leave its bank sync permission off.
+2. Put the key in a file on the host that user 1000 can read, and mount it as `/run/secrets/actual_budget_key`, as for Home Assistant above.
+3. Add this to `workspace.yaml` on the volume, under `connectors`:
+
+   ```yaml
+     actual-budget:
+       url: https://actual.example.com    # where the container reaches Actual, and you too
+       # link_url: https://...            # where you open it, when that is another address
+       # budget: <Sync ID>                # only when the key reaches more than one budget
+       secret: actual_budget_key          # the name of the secret file
+       mapping:
+         items:
+           payment: { type: Purchase }    # propose a purchase for each tagged payment
+   ```
+
+4. Run it: `docker exec lifehub lifehub ingest run`.
+
+**Tag a payment** by putting `#hub` in its notes in Actual, for example `kitchen dishwasher #hub`. The rest of the note comes along as its description, so write there what you bought. Another tag is possible with `payment_tag`. When you remove the tag, the source is marked as gone after two runs.
+
+The names that you gave your accounts are in the graph, so an account number in a name is too. Each run downloads the whole budget, takes the names from it, and deletes the copy. The copy is in the container's temporary folder and never on the volume.
+
+On a computer, Actual has no page for a single payment, category or schedule. Those links open its account, the budget or the list of schedules.
+
 ## Markdown exports
 
 The Life Hub can read a folder with Markdown files, for example an export from Notion or Drive. Put the folder on the volume and set `connectors.vault.root` in `workspace.yaml`. Unlike the Home Assistant connector, this one keeps the words of each file in the graph, sorted and without their order, so that search finds them. Leave it off for text that you do not want there.
