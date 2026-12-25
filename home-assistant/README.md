@@ -1,6 +1,6 @@
 # The Life Hub in Home Assistant
 
-A **Graph** tab for a Home Assistant dashboard, on a computer or a phone. It shows what the Life Hub knows and how it is linked, and it changes nothing ([FEAT-084](../../../blueprint/features/FEAT-084-life-hub-graph-in-home-assistant.md), [FEAT-085](../../../blueprint/features/FEAT-085-home-graph-explorer.md)).
+A **Graph** tab for a Home Assistant dashboard, on a computer or a phone. It shows what the Life Hub knows and how it is linked. A Home Assistant administrator can also add and link things there, and accept or reject suggestions ([FEAT-084](../../../blueprint/features/FEAT-084-life-hub-graph-in-home-assistant.md), [FEAT-085](../../../blueprint/features/FEAT-085-home-graph-explorer.md), [FEAT-091](../../../blueprint/features/FEAT-091-change-and-approve-in-home-assistant.md)).
 
 Home Assistant's server asks the Life Hub, and your browser asks Home Assistant. The Life Hub's token stays on the server. Everyone who can sign in to Home Assistant can see the graph.
 
@@ -36,7 +36,7 @@ You need Home Assistant 2026.12 or later and access to its configuration folder.
        - type: custom:lifehub-graph-card
    ```
 
-To update, build and copy again, and restart Home Assistant.
+To update, build and copy again, and restart Home Assistant. Update the Life Hub first: this version needs a Life Hub with FEAT-091.
 
 ## What you see
 
@@ -46,6 +46,18 @@ To update, build and copy again, and restart Home Assistant.
 - **Filters** narrow all three. Pick nothing to see everything. The buttons above the drawing are ready-made filters.
 - **How is it linked to…**, in the details, shows the way from one thing to another.
 - **Not linked yet** is what an import found and nothing links to. Devices are in their room, as in Home Assistant. These are not links in the Life Hub.
+
+## Change it
+
+You need to be an administrator of Home Assistant, and signed in. A long-lived access token can only read.
+
+- **Make this a thing:** open an imported item, such as a manual, and give it a name, a kind and a room.
+- **Add** starts with nothing but a name.
+- **Link to…** links two items. The cross next to a link removes it.
+- **Rename** and **Remove** are at the bottom of the details. Remove takes a thing out of the graph. The file, page or device stays where it is.
+- **To approve** holds what your assistant and your connected apps suggest. Nothing there counts until you accept it.
+
+What you do yourself counts at once. There is no undo, but you can link and add again.
 
 ## When it says that the graph can't be shown
 
@@ -65,6 +77,7 @@ The card is plain JavaScript that Home Assistant serves as it is. Only the libra
 | `graph.js` | Decides what shows: rooms, filters, groups, ways. Has the tests (`npx vitest run apps/lifehub/home-assistant`) |
 | `space.js` | The whole home, with 3d-force-graph |
 | `cards.js` | One thing, with React Flow and ELK.js |
+| `edit.js` | Decides what can be added and linked, and says what waits. Has tests too |
 | `card.js`, `style.js` | The card around them |
 
 The drawing and the Python side have no automated test: try a change in a real Home Assistant.

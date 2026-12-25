@@ -116,21 +116,52 @@ main.closed #open{display:inline-flex;margin-bottom:8px}
 .word{position:absolute;font-size:12px;font-weight:600;color:var(--soft);background:var(--page);padding:1px 7px;border-radius:8px;white-space:nowrap;pointer-events:none}
 .word.lit{color:var(--accent)}.word.dim{opacity:.15}
 
+#add{margin-inline-start:auto;padding:8px 14px 8px 10px}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--accent);color:var(--on);font-size:12px;line-height:20px;text-align:center}
+[aria-pressed=true]>.badge{background:var(--on);color:var(--accent)}
+.busy{cursor:progress}.busy #panel,.busy #review{opacity:.6;pointer-events:none}
+.line{display:flex;align-items:center;gap:4px}.line .icon{flex:none;margin-inline-end:-8px}.icon.yes{color:var(--accent);margin-inline-end:0!important}
+.change{flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px}.change>*{flex:1 1 90px}
+.note{display:flex;align-items:center;gap:8px}.note span{flex:1}.note .plain{padding:6px 10px}
+.note.bad{border-color:var(--error-color,#B3261E);color:var(--error-color,#B3261E)}
+form label{display:block;margin-top:14px;font-size:13px;font-weight:600;color:var(--soft)}
+form input,form select{display:block;width:100%;margin-top:5px;padding:10px 12px;font:inherit;font-size:14px;color:var(--ink);border:1px solid var(--line);border-radius:11px;background:var(--page)}
+form input[type=search]{margin:10px 0 6px}
+#toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);max-width:calc(100% - 32px);background:var(--ink);color:var(--page);padding:10px 16px;border-radius:12px;font-weight:600;z-index:9}
+#review{position:absolute;inset:16px;overflow-y:auto;overscroll-behavior:contain}
+#review>*{max-width:860px;margin-inline:auto}
+main.panel #review{right:372px}
+#review section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-top:14px}
+#review .group,.wait{display:flex;align-items:center;gap:14px}
+#review .group>:first-child,.wait>:first-child{flex:1}
+#review .group p,.wait small{margin:2px 0 0;color:var(--soft);font-size:13px}
+#review .acts{margin:0;flex:none;align-items:center}#review .acts>*{flex:none;padding:8px 12px}
+.ask{font-weight:600;padding:0!important}
+.wait{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.wait p{margin:0;line-height:1.5}
+.name{font-weight:700;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.name:hover{color:var(--accent)}
+.plain.yes{color:var(--accent);border-color:var(--accent)}
+.none{text-align:center;padding-top:18vh;color:var(--soft)}.none h3{color:var(--ink)}
+
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #list{position:absolute;inset:16px 16px 16px 304px;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 18px}
 main.panel #list{right:372px}main.closed #list{left:16px;bottom:78px}
 #list .link{min-height:48px}
 #list p{color:var(--soft)}
+main.review footer{display:none}
 main.list footer p,main.list #legend{display:none}
 #wait{padding:0 24px}#wait h3{color:var(--ink);margin-bottom:6px}#wait button{margin-top:12px}
-a.main{text-decoration:none}
+a.main{text-decoration:none;color:var(--on)}
 #note{position:absolute;left:304px;right:16px;top:60px;margin:0;color:var(--soft);font-size:13px;pointer-events:none}
 main.closed #note{left:20px}
 .small header{flex-wrap:wrap;gap:8px;padding:8px 12px}
 .small .seg button{padding:0 11px;min-height:44px}
 .small #view{flex:1 1 100%}
 .small #view button{flex:1;text-align:center}
-.small #mode,.small #depth,.small #by{flex:1 1 160px}
+.small #view button{padding-inline:4px;font-size:13px}
+.small #mode,.small #depth,.small #by{flex:1 1 130px}
+.small #add{width:44px;height:44px;padding:0;flex:none}.small #add span{display:none}
+.small header:has(#by[hidden]) #add{position:absolute;right:12px;bottom:12px;z-index:5;border-radius:14px;box-shadow:0 2px 10px #0004}
 .small #mode button,.small #depth button,.small #by button{flex:1;text-align:center;font-size:13px;padding-inline:6px}
 .small #quick,.small main.panel #quick,.small main.closed #quick{left:0;right:0;top:8px;padding-inline:12px}
 .small #quick button{padding-block:10px}
@@ -138,6 +169,11 @@ main.closed #note{left:20px}
 .small #filters{max-height:82%}
 .small #panel{max-height:56%}
 .small input[type=search]{font-size:16px}
+.small form input,.small form select{font-size:16px;min-height:44px}
+.small #review,.small main.panel #review{inset:0;padding:4px 12px 24px}
+.small #review .group,.small .wait{flex-direction:column;align-items:stretch;gap:10px}
+.small #review .acts>*{flex:1}.small #review .ask{flex:none}
+.small #toast{bottom:auto;top:12px;width:max-content}
 .small .row{padding-block:10px}
 .small .chips button{padding:9px 14px}
 .small .link{padding-block:8px}

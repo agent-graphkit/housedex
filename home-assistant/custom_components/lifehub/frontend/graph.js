@@ -25,7 +25,7 @@ const RELATIONS = {
   HANDLED_BY_SKILL: { out: "how-to", in: "is the how-to for", chip: "How-to" },
   PART_OF_PROJECT: { out: "part of", in: "involves", chip: "Projects", left: true },
   RELATED_TO: { out: "goes with", in: "goes with", chip: "Goes with" },
-  HAS_SOURCE: { out: "found in", in: "is the source of", chip: "Sources" },
+  HAS_SOURCE: { out: "is found in", in: "is the source of", chip: "Sources" },
   DESCRIBES: { out: "describes", in: "described in", chip: "Notes" },
 };
 export function relation(type) {
@@ -62,7 +62,7 @@ export { other };
  * The Life Hub's answer as a household: things with their links, their rooms and what they are drawn as.
  * `registry` is Home Assistant's own `{ areas, devices }`: it says which room a device is in.
  */
-export function buildHome({ nodes, edges, domains, truncated }, registry = {}) {
+export function buildHome({ nodes, edges, domains, types = [], relations = [], truncated }, registry = {}) {
   const { areas = {}, devices = {} } = registry;
   const byId = new Map();
   for (const n of nodes) {
@@ -78,11 +78,14 @@ export function buildHome({ nodes, edges, domains, truncated }, registry = {}) {
     byId.get(e.from).links.push(link);
     byId.get(e.to).links.push(link);
   }
-  const home = { nodes: [...byId.values()], byId, links, domains, truncated: truncated === true, rooms: [] };
+  const home = { nodes: [...byId.values()], byId, links, domains, types, relations, truncated: truncated === true, rooms: [] };
   for (const n of home.nodes) n.loose = n.kind === "source" && n.links.length === 0;
   findRooms(home, areas, devices);
   return home;
 }
+
+/** The app that an item is in, by the connector that brought it. */
+export const APPS = { "home-assistant": "Home Assistant", "google-drive": "Google Drive", notion: "Notion", grocy: "Grocy", "firefly-iii": "Firefly III" };
 
 function looks(n, link) {
   if (n.kind === "entity") return { label: n.type_label || n.type || "Thing", icon: n.type, shape: n.type === "Place" ? "room" : "thing" };
@@ -90,7 +93,7 @@ function looks(n, link) {
   if (link?.page === "areas") return { label: "Room in Home Assistant", icon: "Place", shape: "room" };
   if (link?.page === "devices") return { label: "Device in Home Assistant", icon: "device", shape: "thing" };
   if (link?.page === "automation") return { label: "Automation in Home Assistant", icon: "Automation", shape: "thing" };
-  return { label: "File or page", icon: "file", shape: "file" };
+  return { label: APPS[n.source_kind] ?? "File or page", icon: "file", shape: "file" };
 }
 
 /** A room is a Place of the graph or an area of Home Assistant. An area with a Place of its own, or of its name, is that Place. */
