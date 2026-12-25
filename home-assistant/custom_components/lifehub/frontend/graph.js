@@ -18,6 +18,7 @@ const HA_PAGE = /^\/config\/(?:areas\/area|devices\/device|automation\/edit)\/([
  */
 const RELATIONS = {
   STORED_IN: { out: "is in", in: "holds", chip: "Where it is", left: true },
+  USES_INGREDIENT: { out: "is made with", in: "goes into", chip: "Ingredients" },
   DOCUMENTED_BY: { out: "has paper", in: "is about", chip: "Papers" },
   PURCHASED_VIA: { out: "bought in", in: "included", chip: "Bought in", left: true },
   AUTOMATED_BY: { out: "runs by itself with", in: "controls", chip: "Runs by itself" },

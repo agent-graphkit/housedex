@@ -15,6 +15,19 @@ context:
 #   home-assistant:
 #     url: http://homeassistant.local:8123
 #     secret: home_assistant_token      # the name of the secret file with the access token
+#   # The names of recipes, products, locations, stores and equipment in Grocy, with a link to each.
+#   grocy:
+#     url: http://grocy.local
+#     secret: grocy_api_key             # the name of the secret file with the API key
+#     mapping:                          # what it proposes to add; without this it only lists
+#       items:
+#         recipe: { type: Recipe }
+#         product: { type: Product }
+#         location: { type: Place }
+#       links:
+#         ingredient: { relation: USES_INGREDIENT }
+#         included_recipe: { relation: USES_INGREDIENT }
+#         location: { relation: STORED_IN }
 #   # Markdown exports, for example from Notion or Drive.
 #   vault:
 #     root: vault
