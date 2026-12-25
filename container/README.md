@@ -136,6 +136,40 @@ Everything below a shared folder is listed, also what you add later. Start with 
 
 A file that you delete or stop sharing is marked as gone after two runs. The container needs a way out to `oauth2.googleapis.com` and `www.googleapis.com`.
 
+## Connect Notion
+
+The Life Hub can list the Notion pages, databases and rows that you share with it, each with its title and a link. It keeps no page text and no other properties, and it changes nothing in Notion. This connection needs the internet.
+
+1. In Notion's [developer portal](https://app.notion.com/developers/connections), under **Internal connections**, create a connection for your workspace. You must be an owner of the workspace. On its **Configuration** tab, let it read content and nothing else, and copy the token.
+2. On its **Content access** tab, choose the pages and databases to share. A page brings everything inside it.
+3. Put the token in a file on the host that user 1000 can read, and mount it as `/run/secrets/notion_token`, in the same way as for [Home Assistant](#connect-home-assistant).
+4. Add this to `workspace.yaml` on the volume:
+
+   ```yaml
+   connectors:
+     notion:
+       secret: notion_token        # the name of the secret file
+   ```
+
+5. Run it: `docker exec lifehub lifehub ingest run`.
+
+Each item becomes a source, and nothing enters the review queue. To have entities proposed, add a [mapping](../../../blueprint/features/FEAT-077-connector-interface.md#mapping-syntax). A row goes by the title of its database, and a relation by its name in Notion:
+
+```yaml
+    notion:
+      secret: notion_token
+      mapping:
+        items:
+          Contracts: { type: Document }      # each row of the database Contracts
+          Renovations: { type: Project }
+        links:
+          Paperwork: { relation: DOCUMENTED_BY }   # a relation from Renovations to Contracts
+```
+
+A page that you delete or no longer share is marked as gone after the next run. Nothing is deleted from the graph.
+
+The container needs a way to the internet. The network in `compose.yaml` has none, so follow the comments there.
+
 ## Markdown exports
 
 The Life Hub can read a folder with Markdown files, for example an export from Notion or Drive. Put the folder on the volume and set `connectors.vault.root` in `workspace.yaml`. Unlike the other connectors, this one keeps the words of each file in the graph, sorted and without their order, so that search finds them. Leave it off for text that you do not want there.

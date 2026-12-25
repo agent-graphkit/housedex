@@ -19,6 +19,9 @@ context:
 #   google-drive:
 #     owners: [you@example.com]         # only what these Google accounts share
 #     secret: google_drive_key          # the name of the secret file with the key
+#   # The titles of the Notion pages that you share with it, with a link to each.
+#   notion:
+#     secret: notion_token              # the name of the secret file with the token
 #   # Markdown exports, for example from Notion or Drive.
 #   vault:
 #     root: vault

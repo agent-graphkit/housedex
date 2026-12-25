@@ -4,7 +4,7 @@ A household's own knowledge graph, on the same platform as CAI: what the househo
 
 You ask an agent "when does my dishwasher warranty end?", the graph says which paper to read, and the agent reads it.
 
-> **Status:** a scaffold. It can list what is in Home Assistant ([how to connect it](container/README.md#connect-home-assistant)) and the files that you share with it in Google Drive ([how to connect it](container/README.md#connect-google-drive)). Its graph shows in a Home Assistant dashboard ([how to set it up](home-assistant/README.md)). There is no published image yet.
+> **Status:** a scaffold. It can list what is in Home Assistant ([how to connect it](container/README.md#connect-home-assistant)), what is shared with it in Notion ([how to connect it](container/README.md#connect-notion)) and the files that you share with it in Google Drive ([how to connect it](container/README.md#connect-google-drive)). Its graph shows in a Home Assistant dashboard ([how to set it up](home-assistant/README.md)). There is no published image yet.
 
 | Folder | What |
 | --- | --- |
