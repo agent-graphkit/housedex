@@ -49,7 +49,6 @@ async function home(mapping = ""): Promise<{ grocy: FictionalGrocy; person: Call
 }
 
 const run = async (person: Call) => (await person("ingest.run")).ingest.connectors[0];
-const open = async (person: Call): Promise<{ id: string; kind: string; title?: string }[]> => (await person("review.list")).items;
 /** What the connector proposed and nobody decided. */
 const waiting = async (person: Call): Promise<{ id: string; kind: string; title?: string }[]> => (await person("review.list", { proposer: "connector:grocy" })).items;
 const decide = async (person: Call, decision: "confirm" | "reject", ids: string[]) => person("review.decide", { id: "bulk", decision, ids });
@@ -58,9 +57,8 @@ describe("Grocy without a mapping", () => {
   // covers: AC-086.2, AC-086.4
   it("AC-086.2, AC-086.4 becomes sources with a title and a link, no proposal, and nothing else of Grocy", async () => {
     const { grocy, person, agent } = await home();
-    const before = await open(person);
     expect(await run(person)).toMatchObject({ status: "ok", added: 8, proposed: [], unmapped_items: { recipe: 2, product: 3, location: 1, store: 1, equipment: 1 } });
-    expect(await open(person)).toEqual(before);
+    expect(await waiting(person)).toEqual([]);
     const { rows } = await agent("graph.cypher", { query: "MATCH (n) WHERE n.kind = 'source' AND n.source_kind = 'grocy' RETURN n.title AS title, n.locator AS link" });
     expect(Object.fromEntries(rows.map((r: { title: string; link: string }) => [r.title, r.link]))).toEqual({
       "Tomato soup": `${grocy.url}/recipes?recipe=1`,

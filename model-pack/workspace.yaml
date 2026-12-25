@@ -28,6 +28,9 @@ context:
 #         ingredient: { relation: USES_INGREDIENT }
 #         included_recipe: { relation: USES_INGREDIENT }
 #         location: { relation: STORED_IN }
+#   # The titles of the Notion pages that you share with it, with a link to each.
+#   notion:
+#     secret: notion_token              # the name of the secret file with the token
 #   # Markdown exports, for example from Notion or Drive.
 #   vault:
 #     root: vault
