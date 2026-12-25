@@ -28,6 +28,12 @@ context:
 #         ingredient: { relation: USES_INGREDIENT }
 #         included_recipe: { relation: USES_INGREDIENT }
 #         location: { relation: STORED_IN }
+#   # The accounts, budgets, categories, subscriptions and tagged payments in Firefly III, with a link to each. No amounts.
+#   firefly-iii:
+#     url: https://firefly.example.com
+#     secret: firefly_token             # the name of the secret file with the access token
+#     mapping:
+#         payment: { type: Purchase }   # propose a purchase for each payment with the tag hub
 #   # The titles of the Notion pages that you share with it, with a link to each.
 #   notion:
 #     secret: notion_token              # the name of the secret file with the token

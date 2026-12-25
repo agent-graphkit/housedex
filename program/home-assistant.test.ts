@@ -189,7 +189,8 @@ describe("in the Life Hub", () => {
     const { rows } = await agent("graph.cypher", { query: "MATCH (n) WHERE n.kind = 'source' AND n.title = 'Dishwasher' RETURN n.id AS id" });
     const source = rows[0] as { id: string };
     const linked = await person("edges.set", { id: "APL-dishwasher", edges: [{ type: "HAS_SOURCE", to: source.id, evidence: ["It is the same machine"] }] });
-    expect(linked.results[0].outcome).toBe("add");
+    // The run had suggested this link already (FEAT-090), so the person's own write accepts it.
+    expect(linked.results[0].outcome).toBe("update");
 
     const ask = () => agent("context.get", { task: "is the dishwasher running?" });
     const found = (body: any) => body.sources.items.find((s: { id: string }) => s.id === source.id);

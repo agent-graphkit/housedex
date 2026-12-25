@@ -153,6 +153,30 @@ The Life Hub can list the recipes, products, locations, stores and equipment of 
 
 What it proposes waits until you [decide](#decide-what-agents-propose). Stores and equipment stay links only, because a device can already be in your graph.
 
+## Connect Firefly III
+
+The Life Hub can list the accounts, budgets, categories and subscriptions in Firefly III, and the payments that you tag, each with its name and a link to its page. The graph gets no amount and no balance, and nothing changes in Firefly III. It was checked with version 6.7.9.
+
+1. In Firefly III, open `/profile/oauth` (**Remote access and tokens**) and create a **personal access token**. It is shown once and is valid for a year. It can do everything that you can in Firefly III, so keep it as you would keep your password.
+2. Put the token in a file on the host that user 1000 can read, and mount it as `/run/secrets/firefly_token`, as for Home Assistant above.
+3. Add this to `workspace.yaml` on the volume, under `connectors`:
+
+   ```yaml
+     firefly-iii:
+       url: https://firefly.example.com   # where the container reaches Firefly III, and you too
+       # link_url: https://...            # where you open it, when that is another address
+       secret: firefly_token              # the name of the secret file
+       mapping:
+         items:
+           payment: { type: Purchase }    # propose a purchase for each tagged payment
+   ```
+
+4. Run it: `docker exec lifehub lifehub ingest run`.
+
+**Tag a payment** with `hub` in Firefly III. Its description and notes come along, so write there what you bought, for example `Kitchen dishwasher`. Of a split payment, only the parts with the tag come along. A rule in Firefly III can add the tag for you, and `payment_tag` chooses another one. When you remove the tag, the source is marked as gone after two runs.
+
+The names that you gave your accounts are in the graph, so an account number in a name is too.
+
 ## Connect Notion
 
 The Life Hub can list the Notion pages, databases and rows that you share with it, each with its title and a link. It keeps no page text and no other properties, and it changes nothing in Notion. This connection needs the internet.
@@ -186,6 +210,12 @@ Each item becomes a source, and nothing enters the review queue. To have entitie
 A page that you delete or no longer share is marked as gone after the next run. Nothing is deleted from the graph.
 
 The container needs a way to the internet. The network in `compose.yaml` has none, so follow the comments there.
+
+## Suggested links
+
+After each ingest the Life Hub looks for items that name something in your graph, in any connected app. A payment called `Kitchen dishwasher` gets a proposed link to your dishwasher. It compares whole names, so give a thing the other names that you use for it as aliases, such as `Vaatwasser`. Nothing counts until you accept it, as [above](#decide-what-agents-propose), and a link that you reject does not come back. At most 30 wait at one time.
+
+An item can only be linked to something that is in your graph. Start with the things that matter, or let a mapping propose them.
 
 ## Markdown exports
 
