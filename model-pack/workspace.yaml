@@ -15,6 +15,9 @@ context:
 #   home-assistant:
 #     url: http://homeassistant.local:8123
 #     secret: home_assistant_token      # the name of the secret file with the access token
+#   # The titles of the Notion pages that you share with it, with a link to each.
+#   notion:
+#     secret: notion_token              # the name of the secret file with the token
 #   # Markdown exports, for example from Notion or Drive.
 #   vault:
 #     root: vault
