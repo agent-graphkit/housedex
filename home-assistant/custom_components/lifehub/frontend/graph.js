@@ -1,13 +1,44 @@
-// What the graph card shows and where (FEAT-084), without the browser, so that it can be tested on its own.
+// What the graph card shows, without the browser, so that it can be tested on its own (FEAT-084, FEAT-085).
 
-export const YOU = "you";
-export const LOOSE = "loose";
-export const hubId = (domain) => `hub:${domain}`;
-const roomId = (area) => `room:${area}`;
+/** The group of things in more than one room, or in none. */
+export const NO_ROOM = "around";
+/** The group of sources that nothing in the graph links to. */
+export const NOT_LINKED = "loose";
+/** More cards than this around one item are no drawing anymore. */
+export const MOST_CARDS = 40;
 
 /** Replaced and rejected items are history. */
 const HIDDEN = new Set(["rejected", "superseded", "archived"]);
 const HA_PAGE = /^\/config\/(?:areas\/area|devices\/device|automation\/edit)\/([^/?#]+)/;
+
+/**
+ * The relations of the starting model in household words: read from the thing, read from the other end, and as a
+ * filter. `left` puts the other end before the thing in the cards: where it is, what it came from. Any other
+ * relation reads as its own name.
+ */
+const RELATIONS = {
+  STORED_IN: { out: "is in", in: "holds", chip: "Where it is", left: true },
+  DOCUMENTED_BY: { out: "has paper", in: "is about", chip: "Papers" },
+  PURCHASED_VIA: { out: "bought in", in: "included", chip: "Bought in", left: true },
+  AUTOMATED_BY: { out: "runs by itself with", in: "controls", chip: "Runs by itself" },
+  HANDLED_BY_SKILL: { out: "how-to", in: "is the how-to for", chip: "How-to" },
+  PART_OF_PROJECT: { out: "part of", in: "involves", chip: "Projects", left: true },
+  RELATED_TO: { out: "goes with", in: "goes with", chip: "Goes with" },
+  HAS_SOURCE: { out: "found in", in: "is the source of", chip: "Sources" },
+  DESCRIBES: { out: "describes", in: "described in", chip: "Notes" },
+};
+export function relation(type) {
+  if (RELATIONS[type] !== undefined) return RELATIONS[type];
+  const words = type.toLowerCase().replaceAll("_", " ");
+  return { out: words, in: `${words} (from)`, chip: words[0].toUpperCase() + words.slice(1) };
+}
+export const wordsOf = (link, id) => relation(link.type)[link.from === id ? "out" : "in"];
+
+const COLORS = ["#C2562E", "#0F766E", "#4F6BC4", "#A0489B", "#2B7FA8", "#B7791F", "#4C8C3A", "#8A5A3C", "#7A5BC7", "#7A7F16"];
+const COLORS_DARK = ["#E67F55", "#2FB3A6", "#7E97E8", "#CF7BCA", "#5CB1DC", "#DDA244", "#7DC06A", "#BD8A68", "#A48BE8", "#ABB03C"];
+const GREY = ["#6B7680", "#98A2AC"];
+/** The design's color per domain of the starting model, as a place in the list above. */
+const DOMAIN_COLOR = { home: 0, inventory: 1, "legal-and-admin": 2, contacts: 3, recipes: 4, finance: 5, health: 6, projects: 7, travel: 8, hobbies: 9 };
 
 /** A web address that is safe to open. When it is a page of Home Assistant, only its path, so that it opens in the app. */
 export function linkOf(path) {
@@ -20,231 +51,223 @@ export function linkOf(path) {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
   const page = HA_PAGE.exec(url.pathname);
-  return page === null
-    ? { href: url.href }
-    : { href: url.pathname, page: url.pathname.split("/")[2], key: decodeURIComponent(page[1]) };
+  return page === null ? { href: url.href } : { href: url.pathname, page: url.pathname.split("/")[2], key: decodeURIComponent(page[1]) };
 }
 
-/** `DOCUMENTED_BY` reads as "documented by". */
-export const relationWords = (type) => (type === "HAS_SOURCE" ? "found in" : type === "DESCRIBES" ? "describes" : type.toLowerCase().replaceAll("_", " "));
+const other = (home, link, id) => home.byId.get(link.from === id ? link.to : link.from);
+export { other };
 
 /**
- * The Life Hub's answer as a graph of items: `you`, a hub per domain, the things, and the loose sources by room.
+ * The Life Hub's answer as a household: things with their links, their rooms and what they are drawn as.
  * `registry` is Home Assistant's own `{ areas, devices }`: it says which room a device is in.
  */
-export function buildGraph({ nodes, edges, domains, truncated }, registry = {}) {
-  const items = new Map();
-  const add = (item) => items.set(item.id, { links: [], children: [], proposed: false, ...item });
-  add({ id: YOU, kind: "you", title: "You" });
-
+export function buildHome({ nodes, edges, domains, truncated }, registry = {}) {
+  const { areas = {}, devices = {} } = registry;
+  const byId = new Map();
   for (const n of nodes) {
     if (HIDDEN.has(n.status)) continue;
-    add({ id: n.id, kind: n.kind, title: n.title || "No name", type: n.kind === "entity" ? (n.type_label ?? undefined) : undefined, domain: n.domain ?? undefined, proposed: n.status === "proposed", link: linkOf(n.path), path: n.path ?? undefined });
+    const link = linkOf(n.path);
+    byId.set(n.id, { id: n.id, kind: n.kind, type: n.type, title: n.title || "No name", domain: n.domain ?? null, proposed: n.status === "proposed", link, path: n.path ?? undefined, links: [], rooms: new Set(), ...looks(n, link) });
   }
   const links = [];
   for (const e of edges) {
-    if (HIDDEN.has(e.status) || !items.has(e.from) || !items.has(e.to) || e.from === e.to) continue;
-    const link = { id: e.id, from: e.from, to: e.to, words: relationWords(e.type), proposed: e.status === "proposed" };
+    if (HIDDEN.has(e.status) || !byId.has(e.from) || !byId.has(e.to) || e.from === e.to) continue;
+    const link = { id: e.id, from: e.from, to: e.to, type: e.type, proposed: e.status === "proposed" };
     links.push(link);
-    items.get(e.from).links.push(link);
-    items.get(e.to).links.push(link);
+    byId.get(e.from).links.push(link);
+    byId.get(e.to).links.push(link);
   }
+  const home = { nodes: [...byId.values()], byId, links, domains, truncated: truncated === true, rooms: [] };
+  for (const n of home.nodes) n.loose = n.kind === "source" && n.links.length === 0;
+  findRooms(home, areas, devices);
+  return home;
+}
 
-  const things = [...items.values()].filter((i) => i.kind !== "you");
-  const put = (parent, item) => {
-    items.get(parent).children.push(item.id);
-    item.parent = parent;
-  };
-  for (const d of domains) {
-    const members = things.filter((i) => i.domain === d.id);
-    if (members.length === 0) continue;
-    add({ id: hubId(d.id), kind: "hub", title: d.title, domain: d.id });
-    for (const m of members) put(hubId(d.id), m);
-    put(YOU, items.get(hubId(d.id)));
-  }
+function looks(n, link) {
+  if (n.kind === "entity") return { label: n.type_label || n.type || "Thing", icon: n.type, shape: n.type === "Place" ? "room" : "thing" };
+  if (n.kind === "note") return { label: "Note", icon: "note", shape: "thing" };
+  if (link?.page === "areas") return { label: "Room in Home Assistant", icon: "Place", shape: "room" };
+  if (link?.page === "devices") return { label: "Device in Home Assistant", icon: "device", shape: "thing" };
+  if (link?.page === "automation") return { label: "Automation in Home Assistant", icon: "Automation", shape: "thing" };
+  return { label: "File or page", icon: "file", shape: "file" };
+}
 
-  const loose = things.filter((i) => i.parent === undefined && i.links.length === 0);
-  if (loose.length > 0) {
-    add({ id: LOOSE, kind: "hub", title: "Not linked yet", loose: true });
-    const { areas = {}, devices = {} } = registry;
-    const room = (area) => {
-      if (!items.has(roomId(area))) {
-        add({ id: roomId(area), kind: "room", title: areas[area]?.name ?? area, loose: true });
-        put(LOOSE, items.get(roomId(area)));
-      }
-      return items.get(roomId(area));
-    };
-    for (const item of loose) {
-      item.loose = true;
-      const area = item.link?.page === "areas" ? item.link.key : item.link?.page === "devices" ? (devices[item.link.key]?.area_id ?? undefined) : undefined;
-      if (area === undefined) put(LOOSE, item);
-      else if (item.link.page === "areas") {
-        // The room stands for its own source, so that it does not show twice.
-        Object.assign(room(area), { title: item.title, link: item.link, source: item.id });
-        item.parent = roomId(area);
-        item.standsIn = roomId(area);
-      } else put(room(area).id, item);
+/** A room is a Place of the graph or an area of Home Assistant. An area with a Place of its own, or of its name, is that Place. */
+function findRooms(home, areas, devices) {
+  const rooms = new Map(), ofArea = new Map(), byName = new Map();
+  const name = (title) => title.trim().toLowerCase();
+  const isPlace = (n) => n.kind === "entity" && n.type === "Place";
+  for (const n of home.nodes.filter(isPlace)) {
+    rooms.set(n.id, { id: n.id, title: n.title });
+    byName.set(name(n.title), n.id);
+    for (const l of n.links) {
+      const { link } = other(home, l, n.id);
+      if (link?.page === "areas") ofArea.set(link.key, n.id);
     }
-    put(YOU, items.get(LOOSE));
   }
-
-  for (const i of items.values()) if (i.kind === "hub" || i.kind === "room") i.count = countOf(items, i);
-  return { items, links, truncated: truncated === true, total: things.length };
+  const areaRoom = (area, title) => {
+    if (!ofArea.has(area)) {
+      const known = areas[area]?.name ?? title ?? area;
+      const id = byName.get(name(known)) ?? `area:${area}`;
+      ofArea.set(area, id);
+      if (!rooms.has(id)) rooms.set(id, { id, title: known });
+    }
+    return ofArea.get(area);
+  };
+  const fixed = new Set();
+  for (const n of home.nodes) {
+    const at = n.links.find((l) => l.type === "STORED_IN" && l.from === n.id);
+    const area = n.link?.page === "devices" ? devices[n.link.key]?.area_id : undefined;
+    const room = isPlace(n) ? n.id : at !== undefined ? at.to : n.link?.page === "areas" ? areaRoom(n.link.key, n.title) : area ? areaRoom(area) : undefined;
+    if (room === undefined || !rooms.has(room)) continue;
+    n.rooms.add(room);
+    // The Place already stands for the room.
+    if (n.link?.page === "areas" && !room.startsWith("area:")) n.shape = "thing";
+    fixed.add(n);
+  }
+  // A paper, an order or an automation belongs to the rooms of the things it is about. A how-to and a person do not.
+  for (let round = 0; round < 2; round += 1) {
+    const found = home.nodes.filter((n) => !fixed.has(n) && n.type !== "Skill" && n.type !== "Person").map((n) => [n, n.links.flatMap((l) => [...other(home, l, n.id).rooms])]);
+    for (const [n, more] of found) for (const r of more) n.rooms.add(r);
+  }
+  home.rooms = [...rooms.values()].filter((r) => home.nodes.some((n) => n.rooms.has(r.id))).sort((a, b) => a.title.localeCompare(b.title));
 }
 
-const countOf = (items, item) => item.children.reduce((n, id) => n + (items.get(id).kind === "room" ? items.get(id).children.length + (items.get(id).source ? 1 : 0) : 1), 0);
+// ---------------------------------------------------------------- filters
 
-export const otherEnd = (link, id) => (link.from === id ? link.to : link.from);
+export const START = { domains: [], rooms: [], types: [], links: [], sources: false, proposed: true, loose: true };
+const roomsOf = (n) => (n.rooms.size > 0 ? [...n.rooms] : [NO_ROOM]);
+const domainOf = (n) => (n.loose ? NOT_LINKED : n.domain);
+/** A source that something links to is behind that thing. It shows only when asked for. */
+const behind = (n) => n.kind === "source" && !n.loose;
+const typeOf = (n) => (n.kind === "entity" ? n.type : n.kind === "note" ? "note" : null);
 
-/** What is next to an item: what it holds, else what it links to, most linked first. */
-export function nextTo(graph, id) {
-  const item = graph.items.get(id);
-  const weight = (i) => (i.kind === "hub" || i.kind === "room" ? 1000 + (i.count ?? 0) : i.links.length);
-  const ids = item.children.length > 0 ? item.children : [...new Set(item.links.map((l) => otherEnd(l, id)))];
-  return ids.map((n) => graph.items.get(n)).sort((a, b) => Number(a.id === LOOSE) - Number(b.id === LOOSE) || weight(b) - weight(a) || a.title.localeCompare(b.title));
+/** What shows with these filters. An empty choice means everything; picking something narrows to it. `keep` always shows. */
+export function visible(home, f, keep = new Set()) {
+  const fits = (n) =>
+    (!behind(n) || f.sources) && (!n.loose || f.loose) && (!n.proposed || f.proposed) &&
+    (f.domains.length === 0 || (behind(n) ? n.links.some((l) => f.domains.includes(domainOf(other(home, l, n.id)))) : f.domains.includes(domainOf(n)))) &&
+    (f.rooms.length === 0 || roomsOf(n).some((r) => f.rooms.includes(r))) &&
+    (f.types.length === 0 || f.types.includes(typeOf(n)) || (behind(n) && n.links.some((l) => f.types.includes(typeOf(other(home, l, n.id))))));
+  let nodes = home.nodes.filter((n) => keep.has(n.id) || fits(n));
+  let ids = new Set(nodes.map((n) => n.id));
+  const wanted = (l) => (f.links.length === 0 || f.links.includes(l.type) || l.type === "HAS_SOURCE") && (!l.proposed || f.proposed);
+  let links = home.links.filter((l) => ids.has(l.from) && ids.has(l.to) && (keep.has(l.id) || wanted(l)));
+  if (f.links.length > 0) {
+    // Only what has a link of the chosen kind, with its sources.
+    const picked = new Set([...keep, ...links.filter((l) => f.links.includes(l.type)).flatMap((l) => [l.from, l.to])]);
+    ids = new Set(nodes.filter((n) => picked.has(n.id) || (behind(n) && n.links.some((l) => picked.has(other(home, l, n.id).id)))).map((n) => n.id));
+    nodes = nodes.filter((n) => ids.has(n.id));
+    links = links.filter((l) => ids.has(l.from) && ids.has(l.to));
+  }
+  return { nodes, links };
 }
 
-/** The items for the list: all, those of one hub or room, or those that match the words. */
-export function listOf(graph, { within, words = "" } = {}) {
+/** The choices that the filters offer, with how many things each holds. */
+export function choices(home) {
+  const things = home.nodes.filter((n) => !behind(n));
+  const count = (test) => things.filter(test).length;
+  const held = (list) => list.filter((x) => x.count > 0);
+  const types = new Map(things.filter((n) => typeOf(n) !== null).map((n) => [typeOf(n), n.label]));
+  return {
+    domains: held([...home.domains.map((d) => ({ id: d.id, label: d.title, count: count((n) => domainOf(n) === d.id) })), { id: NOT_LINKED, label: "Not linked yet", count: count((n) => n.loose) }]),
+    rooms: held([...home.rooms.map((r) => ({ id: r.id, label: r.title })), { id: NO_ROOM, label: "Around the house" }].map((r) => ({ ...r, count: count((n) => roomsOf(n).includes(r.id)) }))),
+    types: [...types].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label)),
+    links: [...new Set(home.links.map((l) => l.type))].filter((t) => t !== "HAS_SOURCE").map((id) => ({ id, label: relation(id).chip })).sort((a, b) => a.label.localeCompare(b.label)),
+    loose: count((n) => n.loose),
+    sources: home.nodes.length - things.length,
+    proposed: home.nodes.filter((n) => n.proposed).length + home.links.filter((l) => l.proposed).length,
+  };
+}
+
+/** Ready-made filters: only those that show something in this household. */
+export function quickFilters(home) {
+  const { rooms, links } = choices(home);
+  const biggest = rooms.filter((r) => r.id !== NO_ROOM).sort((a, b) => b.count - a.count).map((r) => ({ title: r.label, filter: { ...START, rooms: [r.id] } }));
+  const about = (title, type, more = {}) => (links.some((l) => l.id === type) ? [{ title, filter: { ...START, links: [type], loose: false, ...more } }] : []);
+  return [
+    { title: "Everything", filter: START },
+    ...biggest.slice(0, home.links.length > 0 ? 1 : 5),
+    ...about("Papers and warranties", "DOCUMENTED_BY", { sources: true }),
+    ...about("What runs by itself", "AUTOMATED_BY"),
+    ...about("Projects", "PART_OF_PROJECT"),
+    ...(home.links.length > 0 && home.nodes.some((n) => n.loose) ? [{ title: "Not linked yet", filter: { ...START, domains: [NOT_LINKED] } }] : []),
+  ];
+}
+
+/** The groups for the colors, the layers and the clusters: by `room` or by `domain`. */
+export function groupsOf(home, by, dark) {
+  const color = (i) => (dark ? COLORS_DARK : COLORS)[i % COLORS.length];
+  const grey = GREY[dark ? 1 : 0];
+  const list = by === "room"
+    ? [...home.rooms.map((r, i) => ({ id: r.id, title: r.title, color: color(i) })), { id: NO_ROOM, title: "Around the house", color: grey }]
+    : [...home.domains.map((d, i) => ({ id: d.id, title: d.title, color: color(DOMAIN_COLOR[d.id] ?? i) })), { id: NOT_LINKED, title: "Not linked yet", color: grey }];
+  const known = new Map(list.map((g) => [g.id, g]));
+  const of = (n) => {
+    if (by === "room") return n.rooms.size === 1 ? [...n.rooms][0] : NO_ROOM;
+    const domain = behind(n) ? (n.links.map((l) => other(home, l, n.id).domain).find((d) => d !== null) ?? null) : n.domain;
+    return known.has(domain) ? domain : NOT_LINKED;
+  };
+  return { list, of, colorOf: (n) => known.get(of(n)).color };
+}
+
+// ---------------------------------------------------------------- around one item
+
+/** What is within `depth` steps of an item: its ID and how far away it is. `left` is how many did not fit. */
+export function around(home, id, depth, allowed = () => true) {
+  const steps = new Map([[id, 0]]), over = new Set();
+  let edge = [id];
+  for (let d = 1; d <= depth; d += 1) {
+    const next = [];
+    for (const at of edge) {
+      for (const l of home.byId.get(at).links) {
+        const to = other(home, l, at);
+        if (steps.has(to.id) || !allowed(to, l)) continue;
+        if (steps.size >= MOST_CARDS) {
+          over.add(to.id);
+          continue;
+        }
+        steps.set(to.id, d);
+        next.push(to.id);
+      }
+    }
+    edge = next;
+  }
+  return { steps, left: over.size };
+}
+
+/** The shortest way between two items, or null. */
+export function wayBetween(home, from, to) {
+  const came = new Map([[from, null]]), queue = [from];
+  while (queue.length > 0) {
+    const at = queue.shift();
+    if (at === to) {
+      const ids = [to], links = [];
+      for (let step = came.get(to); step !== null; step = came.get(step.id)) {
+        ids.unshift(step.id);
+        links.unshift(step.link);
+      }
+      return { ids, links };
+    }
+    for (const link of home.byId.get(at).links) {
+      const next = other(home, link, at).id;
+      if (came.has(next)) continue;
+      came.set(next, { id: at, link });
+      queue.push(next);
+    }
+  }
+  return null;
+}
+
+/** Where to start with one thing: the one with the most links. */
+export const mostLinked = (home) => home.nodes.reduce((a, b) => (b.kind === "entity" && b.links.length > (a?.links.length ?? 0) ? b : a), undefined);
+
+/** Every item whose name, kind or room has all the words. */
+export function find(home, words) {
   const parts = words.toLowerCase().split(/\s+/).filter(Boolean);
-  const inside = (i) => {
-    for (let at = i.parent; at !== undefined; at = graph.items.get(at)?.parent) if (at === within) return true;
-    return false;
-  };
-  return [...graph.items.values()]
-    .filter((i) => !["you", "hub", "room"].includes(i.kind) && (within === undefined || inside(i)))
-    .filter((i) => parts.every((p) => `${i.title} ${i.type ?? ""} ${placeOf(graph, i)}`.toLowerCase().includes(p)))
-    .sort((a, b) => a.title.localeCompare(b.title));
-}
-
-/** Where an item belongs, in words. */
-export function placeOf(graph, item) {
-  const parent = graph.items.get(item.parent);
-  if (item.standsIn !== undefined) return "Room";
-  return parent === undefined || parent.kind === "you" ? "" : parent.title;
-}
-
-// ---------------------------------------------------------------- drawing
-
-export const PILL = { height: 36, hubHeight: 44, max: 190 };
-
-function sizeOf(item, middle) {
-  if (item.kind === "you") return { w: 84, h: 84 };
-  const hub = item.kind === "hub" || item.kind === "room";
-  const text = [...item.title].reduce((n, c) => n + (/[A-Z0-9mw]/.test(c) ? 9.2 : 7), 0) + (hub ? 74 : 38);
-  return { w: Math.min(Math.max(text, 64), middle ? 230 : PILL.max), h: hub || middle ? PILL.hubHeight : PILL.height };
-}
-
-/**
- * The drawing around one item: the item in the middle, what is next to it around that, and what is next to those
- * outside. `width` and `height` are the space, which decides how much is drawn and the shape of the ring.
- */
-export function sceneOf(graph, focus, { width, height }) {
-  const small = width < 600;
-  const asked = graph.items.get(focus) ?? graph.items.get(YOU);
-  // With one hub there is nothing to choose from yet, so the drawing starts at that hub.
-  const middle = asked.kind === "you" && asked.children.length === 1 ? graph.items.get(asked.children[0]) : asked;
-  const maxRing = small ? 12 : 16;
-  const shown = new Map();
-  const spokes = [];
-  const place = (item, x, y, level) => {
-    const p = { item, x, y, homeX: x, homeY: y, level, ...sizeOf(item, level === 0) };
-    shown.set(item.id, p);
-    return p;
-  };
-  const more = (parent, n, x, y, level) => place({ id: `more:${parent.id}`, kind: "more", title: `${n} more`, of: parent.id, links: [], loose: parent.loose }, x, y, level);
-  const spoke = (from, to) => {
-    // Between two things the relation itself is the line.
-    if (!graph.links.some((l) => (l.from === from && l.to === to) || (l.from === to && l.to === from))) spokes.push({ from, to });
-  };
-
-  place(middle, 0, 0, 0);
-  const all = nextTo(graph, middle.id);
-  const perRing = small ? 0 : middle.kind === "you" ? 5 : 8;
-  const ring = all.length > maxRing ? all.slice(0, maxRing - 1) : all;
-  const slots = ring.map((item) => ({ item, outer: [], rest: 0 }));
-  if (all.length > ring.length) slots.push({ rest: all.length - ring.length });
-  for (const s of slots) if (s.item) shown.set(s.item.id, undefined);
-  for (const s of slots) {
-    if (s.item === undefined || perRing === 0) continue;
-    const outside = nextTo(graph, s.item.id).filter((i) => !shown.has(i.id));
-    s.outer = outside.length > perRing ? outside.slice(0, perRing - 1) : outside;
-    s.rest = outside.length - s.outer.length;
-    for (const i of s.outer) shown.set(i.id, undefined);
-  }
-
-  const rx = small ? width * 0.31 : Math.max(210, width * 0.2);
-  const ry = small ? Math.max(130, height * 0.36) : Math.max(170, height * 0.25);
-  const weights = slots.map((s) => 1.5 + (s.outer?.length ?? 0));
-  const sum = weights.reduce((a, b) => a + b, 0);
-  let turn = -Math.PI / 2 - (weights[0] ?? 0) / sum * Math.PI;
-  slots.forEach((s, n) => {
-    const part = (weights[n] / sum) * Math.PI * 2;
-    const angle = turn + part / 2;
-    turn += part;
-    const [x, y] = [Math.cos(angle) * rx, Math.sin(angle) * ry];
-    if (s.item === undefined) {
-      more(middle, s.rest, x, y, 1);
-      spokes.push({ from: middle.id, to: `more:${middle.id}` });
-      return;
-    }
-    place(s.item, x, y, 1);
-    spoke(middle.id, s.item.id);
-    const outer = [...s.outer, ...(s.rest > 0 ? [undefined] : [])];
-    outer.forEach((item, k) => {
-      const a = angle + (outer.length === 1 ? 0 : (k / (outer.length - 1) - 0.5) * Math.min(part * 0.9, 1.5));
-      const far = k % 2 === 0 ? 1.75 : 2.15;
-      const [ox, oy] = [Math.cos(a) * rx * far, Math.sin(a) * ry * far];
-      if (item === undefined) {
-        more(s.item, s.rest, ox, oy, 2);
-        spokes.push({ from: s.item.id, to: `more:${s.item.id}` });
-      } else {
-        place(item, ox, oy, 2);
-        spoke(s.item.id, item.id);
-      }
-    });
-  });
-
-  const places = [...shown.values()].filter((p) => p !== undefined);
-  separate(places);
-  const ids = new Set(places.map((p) => p.item.id));
-  const links = graph.links.filter((l) => ids.has(l.from) && ids.has(l.to));
-  return { focus: middle.id, places: new Map(places.map((p) => [p.item.id, p])), spokes, links };
-}
-
-/** Moves pills apart until none overlap. The middle stays. */
-function separate(places, gap = 10) {
-  for (let round = 0; round < 400; round++) {
-    let moved = false;
-    for (let i = 0; i < places.length; i++) {
-      for (let j = i + 1; j < places.length; j++) {
-        const [a, b] = [places[i], places[j]];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const ox = (a.w + b.w) / 2 + gap - Math.abs(dx);
-        const oy = (a.h + b.h) / 2 + gap - Math.abs(dy);
-        if (ox <= 0.01 || oy <= 0.01) continue;
-        moved = true;
-        const sideways = ox < oy;
-        const push = (sideways ? ox * (dx < 0 ? -1 : 1) : oy * (dy < 0 ? -1 : 1)) / 2;
-        const share = a.level === 0 ? [0, 2] : b.level === 0 ? [2, 0] : [1, 1];
-        a[sideways ? "x" : "y"] -= push * share[0];
-        b[sideways ? "x" : "y"] += push * share[1];
-      }
-    }
-    if (!moved) return;
-  }
-}
-
-/** The zoom and shift that show the whole scene in the space, never enlarged. */
-export function fit(scene, { width, height }, margin = 16) {
-  let [left, right, top, bottom] = [0, 0, 0, 0];
-  for (const p of scene.places.values()) {
-    left = Math.min(left, p.x - p.w / 2);
-    right = Math.max(right, p.x + p.w / 2);
-    top = Math.min(top, p.y - p.h / 2);
-    bottom = Math.max(bottom, p.y + p.h / 2);
-  }
-  const zoom = Math.min(1, (width - margin * 2) / (right - left), (height - margin * 2) / (bottom - top));
-  return { zoom, x: width / 2 - ((left + right) / 2) * zoom, y: height / 2 - ((top + bottom) / 2) * zoom };
+  if (parts.length === 0) return [];
+  const titles = new Map(home.rooms.map((r) => [r.id, r.title]));
+  const text = (n) => `${n.title} ${n.label} ${[...n.rooms].map((r) => titles.get(r)).join(" ")}`.toLowerCase();
+  const first = (n) => Number(!n.title.toLowerCase().startsWith(parts[0]));
+  return home.nodes.filter((n) => parts.every((p) => text(n).includes(p))).sort((a, b) => first(a) - first(b) || a.title.localeCompare(b.title));
 }
