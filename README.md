@@ -26,7 +26,16 @@ node apps/lifehub/program/cli.ts serve ~/lifehub-check        # leave it running
 
 ## Check it with a real agent
 
-*Result: not run yet.* This is AC-082.16. It needs a real agent, so a person runs it and records the result here.
+*Result: passed on December 25, 2026.* This is AC-082.16. It needs a real agent, so it does not run in CI.
+
+| | |
+| --- | --- |
+| Run by | Claude, at the product owner's request, on the product owner's home server |
+| Agent | Claude Code 2.1.358, in a new session with only the Life Hub's tools and read access to files |
+| First call | `get_context`, with the task "Find the dishwasher and its warranty end date" |
+| Answer | "Your dishwasher warranty ends on **14 March 2029**", naming the warranty certificate it read |
+
+That server runs Ubuntu 20.04, which has no OpenSSL 3, and the database needs it. So `serve` and `lifehub-mcp` ran from the checkout in a temporary `node:26-bookworm` container, and the agent ran on the server itself. To run the check again:
 
 1. Create the fictional household as above, and leave `serve` running.
 2. Connect a new agent that has no other tools for the household. With Claude Code:
