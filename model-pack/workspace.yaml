@@ -15,13 +15,13 @@ context:
 #   home-assistant:
 #     url: http://homeassistant.local:8123
 #     secret: home_assistant_token      # the name of the secret file with the access token
-#   # The accounts, categories, schedules and tagged payments in Actual Budget, with a link to each. No amounts.
-#   actual-budget:
-#     url: https://actual.example.com
-#     secret: actual_budget_key         # the name of the secret file with the API key
+#   # The accounts, budgets, categories, subscriptions and tagged payments in Firefly III, with a link to each. No amounts.
+#   firefly-iii:
+#     url: https://firefly.example.com
+#     secret: firefly_token             # the name of the secret file with the access token
 #     mapping:
 #       items:
-#         payment: { type: Purchase }   # propose a purchase for each payment with the tag #hub
+#         payment: { type: Purchase }   # propose a purchase for each payment with the tag hub
 #   # Markdown exports, for example from Notion or Drive.
 #   vault:
 #     root: vault

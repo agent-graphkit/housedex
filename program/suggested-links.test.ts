@@ -1,8 +1,8 @@
-// Suggested links in the Life Hub (FEAT-090): the fictional household, with items of a fictional Actual Budget that name its things.
+// Suggested links in the Life Hub (FEAT-090): the fictional household, with items of a fictional Firefly III that name its things.
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FictionalActual } from "@graphkit/connector-actual-budget/testing";
+import { FictionalFirefly } from "@graphkit/connector-firefly-iii/testing";
 import { CaidClient, operation } from "@graphkit/core/api";
 import { startCaid } from "@graphkit/core/caid";
 import { afterEach, expect, it } from "vitest";
@@ -17,17 +17,17 @@ afterEach(async () => {
 
 // covers: AC-090.8
 it("AC-090.8 links a payment and an account to the things that they name, once a person agrees", async () => {
-  const actual = await new FictionalActual().start();
-  actual.set("transactions", "bread", "notes", "Boormachine with spare battery #hub");
-  actual.rename("account:joint", "Savings for the family tent");
-  cleanups.push(() => actual.stop());
-  const root = mkdtempSync(join(tmpdir(), "lifehub-actual-"));
+  const firefly = await new FictionalFirefly().start();
+  Object.assign(firefly.part("5"), { description: "Boormachine with spare battery", tags: ["hub"] });
+  firefly.rename("account:1", "Savings for the family tent");
+  cleanups.push(() => firefly.stop());
+  const root = mkdtempSync(join(tmpdir(), "lifehub-firefly-"));
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   const [dir, secrets] = [join(root, "workspace"), join(root, "secrets")];
   await createHousehold(dir);
   mkdirSync(secrets);
-  writeFileSync(join(secrets, "actual_budget_key"), `${actual.key}\n`);
-  appendFileSync(join(dir, "workspace.yaml"), `\nconnectors:\n  actual-budget:\n    url: ${actual.url}\n    secret: actual_budget_key\n    mapping:\n      items:\n        payment: { type: Purchase }\n`);
+  writeFileSync(join(secrets, "firefly_token"), `${firefly.token}\n`);
+  appendFileSync(join(dir, "workspace.yaml"), `\nconnectors:\n  firefly-iii:\n    url: ${firefly.url}\n    secret: firefly_token\n    mapping:\n      items:\n        payment: { type: Purchase }\n`);
   const { app, ingestion } = lifeHub(fromEnvironment({ LIFEHUB_SECRETS_DIR: secrets }));
   const caid = await startCaid(dir, { port: 0, app, ingestion, dailyBackups: false, dailyPriority: false, ingestOnStart: false, store: { bufferPoolBytes: 64 * 1024 * 1024 } });
   cleanups.push(() => caid.stop());
@@ -41,7 +41,7 @@ it("AC-090.8 links a payment and an account to the things that they name, once a
   expect(ingest.suggested_links).toHaveLength(2);
   const { items } = await person("review.list");
   const suggested = items.filter((i: { proposed_by: string }) => i.proposed_by === "suggested-links");
-  const purchase = items.find((i: { kind: string; proposal: { summary?: string } }) => i.kind === "node" && i.proposal.summary?.startsWith("Boormachine"));
+  const purchase = items.find((i: { kind: string; proposal: { title?: string } }) => i.kind === "node" && i.proposal.title?.startsWith("Boormachine"));
   expect(suggested.map((i: { proposal: { type: string; from: string } }) => `${i.proposal.from} ${i.proposal.type}`).sort()).toEqual(["ITM-drill PURCHASED_VIA", "ITM-tent HAS_SOURCE"]);
 
   // Only a person decides (the product core, principle 3).
@@ -51,7 +51,7 @@ it("AC-090.8 links a payment and an account to the things that they name, once a
   expect((await person("ingest.run")).ingest.suggested_links).toBeUndefined();
 
   const tent = await agent("context.get", { task: "how much did we save for the family tent?" });
-  expect(tent.sources.items).toContainEqual(expect.objectContaining({ where: `${actual.url}/accounts/joint`, for: ["ITM-tent"] }));
+  expect(tent.sources.items).toContainEqual(expect.objectContaining({ where: `${firefly.url}/accounts/show/1`, for: ["ITM-tent"] }));
   const drill = await agent("context.get", { task: "when did we buy the Cordless drill?" });
   expect(drill.neighbors.items).toContainEqual(expect.objectContaining({ id: purchase.target_id, relation: "PURCHASED_VIA", from: "ITM-drill" }));
 });

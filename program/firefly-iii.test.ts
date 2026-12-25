@@ -1,9 +1,9 @@
-// Actual Budget in the Life Hub (FEAT-087): the fictional household next to a fictional Actual Budget. The connector
-// itself is tested in packages/connectors/actual-budget.
+// Firefly III in the Life Hub (FEAT-087): the fictional household next to a fictional Firefly III. The connector
+// itself is tested in packages/connectors/firefly-iii.
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FictionalActual } from "@graphkit/connector-actual-budget/testing";
+import { FictionalFirefly } from "@graphkit/connector-firefly-iii/testing";
 import { CaidClient, operation } from "@graphkit/core/api";
 import { startCaid } from "@graphkit/core/caid";
 import { afterEach, expect, it } from "vitest";
@@ -18,15 +18,15 @@ afterEach(async () => {
 
 // covers: AC-087.8, AC-087.9
 it("AC-087.8, AC-087.9 proposes a purchase for a tagged payment, which a person links to the dishwasher, and holds no amount", async () => {
-  const actual = await new FictionalActual().start();
-  cleanups.push(() => actual.stop());
-  const root = mkdtempSync(join(tmpdir(), "lifehub-actual-"));
+  const firefly = await new FictionalFirefly().start();
+  cleanups.push(() => firefly.stop());
+  const root = mkdtempSync(join(tmpdir(), "lifehub-firefly-"));
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   const [dir, secrets] = [join(root, "workspace"), join(root, "secrets")];
   await createHousehold(dir);
   mkdirSync(secrets);
-  writeFileSync(join(secrets, "actual_budget_key"), `${actual.key}\n`);
-  appendFileSync(join(dir, "workspace.yaml"), `\nconnectors:\n  actual-budget:\n    url: ${actual.url}\n    secret: actual_budget_key\n    mapping:\n      items:\n        payment: { type: Purchase }\n`);
+  writeFileSync(join(secrets, "firefly_token"), `${firefly.token}\n`);
+  appendFileSync(join(dir, "workspace.yaml"), `\nconnectors:\n  firefly-iii:\n    url: ${firefly.url}\n    secret: firefly_token\n    mapping:\n      items:\n        payment: { type: Purchase }\n`);
   const { app, ingestion } = lifeHub(fromEnvironment({ LIFEHUB_SECRETS_DIR: secrets }));
   const caid = await startCaid(dir, { port: 0, app, ingestion, dailyBackups: false, dailyPriority: false, ingestOnStart: false, store: { bufferPoolBytes: 64 * 1024 * 1024 } });
   let running = true;
@@ -42,7 +42,7 @@ it("AC-087.8, AC-087.9 proposes a purchase for a tagged payment, which a person 
   const [person, agent] = [as({}), as({ actor: "agent", profile: "general" })];
 
   const { ingest } = await person("ingest.run");
-  expect(ingest.connectors).toMatchObject([{ id: "actual-budget", status: "ok", added: 4, unmapped_items: { account: 1, category: 1, schedule: 1 } }]);
+  expect(ingest.connectors).toMatchObject([{ id: "firefly-iii", status: "ok", added: 6, unmapped_items: { account: 2, budget: 1, category: 1, subscription: 1 } }]);
   const [purchase] = ingest.connectors[0].proposed as [string];
   const { items } = await person("review.list");
   expect(items.map((i: { kind: string }) => i.kind).sort()).toEqual(["edge", "node"]);
@@ -53,14 +53,14 @@ it("AC-087.8, AC-087.9 proposes a purchase for a tagged payment, which a person 
   const about = await agent("context.get", { task: "when was the Dishwasher bought?" });
   expect(about.neighbors.items).toContainEqual(expect.objectContaining({ id: purchase, relation: "PURCHASED_VIA", from: "APL-dishwasher" }));
   const payment = await agent("context.get", { task: purchase });
-  expect(payment.sources.items).toMatchObject([{ where: `${actual.url}/accounts/joint#dishwasher`, open: "link", freshness: "current", for: [purchase] }]);
+  expect(payment.sources.items).toMatchObject([{ where: `${firefly.url}/transactions/show/4`, open: "link", freshness: "current", for: [purchase] }]);
 
   await stop();
-  // Neither the key nor anything about the untagged payment. The amounts are only in the budget.
+  // Neither the token nor anything about the untagged payment. The amounts are only in Firefly III.
   for (const file of readdirSync(dir, { recursive: true, encoding: "utf8" })) {
     const path = join(dir, file);
     if (!statSync(path).isFile()) continue;
     const content = readFileSync(path);
-    for (const text of [actual.key, "private note", "74987", "418250", "Forgotten account"]) expect(content.includes(text), `${text} in ${file}`).toBe(false);
+    for (const text of [firefly.token, "private note", "749.87", "4182.50", "9000.13"]) expect(content.includes(text), `${text} in ${file}`).toBe(false);
   }
 });
