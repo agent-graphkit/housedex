@@ -21,7 +21,7 @@ claude mcp add lifehub -- docker exec -i lifehub lifehub-mcp
 
 ## Decide what agents propose
 
-Agents propose, and only a person accepts or rejects. There is no screen for that yet. Until there is, this lists what waits:
+Agents propose, and only a person accepts or rejects. The easiest place is the **To approve** tab in [Home Assistant](../home-assistant/README.md#change-it). Without it, this lists what waits:
 
 ```sh
 docker exec -i lifehub node --input-type=module - <<'JS'

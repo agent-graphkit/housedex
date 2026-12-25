@@ -77,11 +77,18 @@ describe("the graph card", () => {
     expect(titles(find(home, "hall device"))).toEqual(["Device 2", "Device 4"]);
   });
 
-  // covers: AC-084.8
-  it("AC-084.8 has one command, which only reads", () => {
+  // covers: AC-091.1
+  it("AC-091.1 reads for everyone, and passes a fixed list of changes on for a signed-in administrator only", () => {
     const code = readFileSync(join(COMPONENT, "__init__.py"), "utf8");
-    expect([...code.matchAll(/self\._call\("(\w+)", "([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(["POST /graph/query", "GET /model"]);
-    expect(code.match(/vol\.Required\("type"\)/g)).toHaveLength(1);
+    expect([...code.matchAll(/self\._call\("(\w+)", f?"([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual([
+      "POST /graph/query", "GET /model", "GET /review", "POST /nodes", "POST /review/bulk/decide",
+      "PUT /nodes/{quote(start, safe='')}/edges", "POST /nodes/{quote(thing, safe='')}/retire", "POST /proposals", "POST /review/{item}/decide", "POST /review/{item}/decide",
+    ]);
+    // One command for everyone. Every other one comes from the one place that checks who asks.
+    expect(code.match(/vol\.Required\("type"\)/g)).toHaveLength(2);
+    expect(code.match(/@websocket_api\.require_admin/g)).toHaveLength(1);
+    expect(code.match(/if not _signed_in\(hass, connection\)/g)).toHaveLength(1);
+    expect(code).not.toMatch(/services\.(async_)?register|async_fire/);
   });
 
   // covers: AC-084.10
