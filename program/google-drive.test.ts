@@ -51,17 +51,21 @@ async function home(mapping = "") {
 const SOURCES = "MATCH (n) WHERE n.kind = 'source' AND n.source_kind = 'google-drive' RETURN n.id AS id, n.title AS title, n.locator AS locator ORDER BY title";
 
 // covers: AC-088.2, AC-088.4, AC-088.5, AC-088.8
-it("AC-088.8 shows the paper that a person linked to the dishwasher, and AC-088.4 warns when it is gone", async () => {
+it("AC-088.8 suggests the paper for the dishwasher and shows it once a person agrees, and AC-088.4 warns when it is gone", async () => {
   const { drive, dir, person, agent, ingest, stop } = await home();
-  expect(await ingest()).toMatchObject({ id: "google-drive", status: "ok", added: 5, proposed: [], unmapped_items: { folder: 2, file: 3 } });
+  const first = (await person("ingest.run")).ingest;
+  expect(first.suggested_links).toHaveLength(1);
+  expect(first.connectors[0]).toMatchObject({ id: "google-drive", status: "ok", added: 5, proposed: [], unmapped_items: { folder: 2, file: 3 } });
   const { rows } = await agent("graph.cypher", { query: SOURCES });
   expect(rows.map((r: { title: string }) => r.title)).toEqual(["Dishwasher warranty.pdf", "Home insurance", "House", "Paint colors", "Warranties"]);
   const source = rows[0] as { id: string; locator: string };
   expect(source.locator).toBe(LINK);
   expect(await ingest()).toMatchObject({ status: "ok", added: 0, updated: 0 });
 
-  const linked = await person("edges.set", { id: "APL-dishwasher", edges: [{ type: "HAS_SOURCE", to: source.id, evidence: ["The model number is the same"] }] });
-  expect(linked.results[0].outcome).toBe("add");
+  const { items } = await person("review.list");
+  const suggested = items.find((i: { proposed_by: string }) => i.proposed_by === "suggested-links");
+  expect(suggested.proposal).toMatchObject({ type: "HAS_SOURCE", from: "APL-dishwasher", to: source.id });
+  await person("review.decide", { id: suggested.id, decision: "confirm" });
   const ask = () => agent("context.get", { task: "when does the dishwasher warranty end?" });
   const found = (body: any) => body.sources.items.find((s: { id: string }) => s.id === source.id);
   expect(found(await ask())).toMatchObject({ where: LINK, open: "link", freshness: "current" });

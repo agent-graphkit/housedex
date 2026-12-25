@@ -111,6 +111,30 @@ When an item is missing in two runs in a row, its source is marked as gone. Noth
 
 The container needs a network on which it can reach Home Assistant. The one in `compose.yaml` has no way out, so follow the comments there. If your Home Assistant uses `https` with its own certificate authority, mount that certificate and name it in `NODE_EXTRA_CA_CERTS`.
 
+## Connect Firefly III
+
+The Life Hub can list the accounts, budgets, categories and subscriptions in Firefly III, and the payments that you tag, each with its name and a link to its page. The graph gets no amount and no balance, and nothing changes in Firefly III. It was checked with version 6.7.9.
+
+1. In Firefly III, open `/profile/oauth` (**Remote access and tokens**) and create a **personal access token**. It is shown once and is valid for a year. It can do everything that you can in Firefly III, so keep it as you would keep your password.
+2. Put the token in a file on the host that user 1000 can read, and mount it as `/run/secrets/firefly_token`, as for Home Assistant above.
+3. Add this to `workspace.yaml` on the volume, under `connectors`:
+
+   ```yaml
+     firefly-iii:
+       url: https://firefly.example.com   # where the container reaches Firefly III, and you too
+       # link_url: https://...            # where you open it, when that is another address
+       secret: firefly_token              # the name of the secret file
+       mapping:
+         items:
+           payment: { type: Purchase }    # propose a purchase for each tagged payment
+   ```
+
+4. Run it: `docker exec lifehub lifehub ingest run`.
+
+**Tag a payment** with `hub` in Firefly III. Its description and notes come along, so write there what you bought, for example `Kitchen dishwasher`. Of a split payment, only the parts with the tag come along. A rule in Firefly III can add the tag for you, and `payment_tag` chooses another one. When you remove the tag, the source is marked as gone after two runs.
+
+The names that you gave your accounts are in the graph, so an account number in a name is too.
+
 ## Connect Google Drive
 
 The Life Hub can list the files and folders that you share with it, each with its name and a link. Google does not let it read what is in a file, and it changes nothing. It gets its own Google account, a *service account*, which sees nothing until you share something with it.
@@ -132,7 +156,7 @@ The Life Hub can list the files and folders that you share with it, each with it
 
 8. Run it: `docker exec lifehub lifehub ingest run`.
 
-Everything below a shared folder is listed, also what you add later. Start with a folder of papers and not with your photos. Each item becomes a source. Link one to a thing in your graph, or ask an agent to propose it, and `get_context` shows the link. An agent needs its own access to Drive to read the file.
+Everything below a shared folder is listed, also what you add later. Start with a folder of papers and not with your photos. Each item becomes a source. A file such as `Dishwasher warranty.pdf` gets a [suggested link](#suggested-links) to your dishwasher. Link the others yourself, or ask an agent to propose it. An agent needs its own access to Drive to read the file.
 
 A file that you delete or stop sharing is marked as gone after two runs. The container needs a way out to `oauth2.googleapis.com` and `www.googleapis.com`.
 
@@ -169,6 +193,12 @@ Each item becomes a source, and nothing enters the review queue. To have entitie
 A page that you delete or no longer share is marked as gone after the next run. Nothing is deleted from the graph.
 
 The container needs a way to the internet. The network in `compose.yaml` has none, so follow the comments there.
+
+## Suggested links
+
+After each ingest the Life Hub looks for items that name something in your graph, in any connected app. A payment called `Kitchen dishwasher` gets a proposed link to your dishwasher. It compares whole names, so give a thing the other names that you use for it as aliases, such as `Vaatwasser`. Nothing counts until you accept it, as [above](#decide-what-agents-propose), and a link that you reject does not come back. At most 30 wait at one time.
+
+An item can only be linked to something that is in your graph. Start with the things that matter, or let a mapping propose them.
 
 ## Markdown exports
 

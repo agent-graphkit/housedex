@@ -1,5 +1,6 @@
 // The Life Hub's app definition (FEAT-082): what it chooses about the platform.
 import { type Program, type ProgramOptions, programOf } from "@graphkit/cli/program";
+import { fireflyConnector } from "@graphkit/connector-firefly-iii";
 import { googleDriveConnector } from "@graphkit/connector-google-drive";
 import { homeAssistantConnector } from "@graphkit/connector-home-assistant";
 import { notionConnector } from "@graphkit/connector-notion";
@@ -12,8 +13,9 @@ export const APP: AppDefinition = {
   levels: { "review.decide": "blocked" },
   // Possible, but blocked until the user allows a connector's writes (FEAT-079).
   externalWrites: true,
+  suggestLinks: true,
   guardedQueries: { profiles: ["general"] },
 };
 
 /** The Life Hub's program. A new connector is added here. Its default content policy is `none`: the graph holds pointers only. */
-export const lifeHub = (options: Omit<ProgramOptions, "vaultOptional"> = {}): Program => programOf(APP, [googleDriveConnector, homeAssistantConnector, notionConnector], { ...options, vaultOptional: true });
+export const lifeHub = (options: Omit<ProgramOptions, "vaultOptional"> = {}): Program => programOf(APP, [fireflyConnector, googleDriveConnector, homeAssistantConnector, notionConnector], { ...options, vaultOptional: true });

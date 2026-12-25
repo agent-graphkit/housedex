@@ -19,6 +19,13 @@ context:
 #   google-drive:
 #     owners: [you@example.com]         # only what these Google accounts share
 #     secret: google_drive_key          # the name of the secret file with the key
+#   # The accounts, budgets, categories, subscriptions and tagged payments in Firefly III, with a link to each. No amounts.
+#   firefly-iii:
+#     url: https://firefly.example.com
+#     secret: firefly_token             # the name of the secret file with the access token
+#     mapping:
+#       items:
+#         payment: { type: Purchase }   # propose a purchase for each payment with the tag hub
 #   # The titles of the Notion pages that you share with it, with a link to each.
 #   notion:
 #     secret: notion_token              # the name of the secret file with the token
