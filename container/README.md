@@ -111,9 +111,34 @@ When an item is missing in two runs in a row, its source is marked as gone. Noth
 
 The container needs a network on which it can reach Home Assistant. The one in `compose.yaml` has no way out, so follow the comments there. If your Home Assistant uses `https` with its own certificate authority, mount that certificate and name it in `NODE_EXTRA_CA_CERTS`.
 
+## Connect Google Drive
+
+The Life Hub can list the files and folders that you share with it, each with its name and a link. Google does not let it read what is in a file, and it changes nothing. It gets its own Google account, a *service account*, which sees nothing until you share something with it.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/projectcreate), create a project, for example `life-hub`. It needs no billing.
+2. In that project, turn on the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com).
+3. Under **IAM & Admin**, **[Service accounts](https://console.cloud.google.com/iam-admin/serviceaccounts)**, create a service account. Give it no roles.
+4. Open it, go to **Keys**, **Add key**, **Create new key**, and choose **JSON**. Your browser downloads the key file. Anyone who has this file sees the names of what you share, so do not paste it into a chat or a repository. If Google blocks this because of an organization policy, create the project without an organization.
+5. Give the container that file as `/run/secrets/google_drive_key`, readable for user 1000. With Docker, add `--volume "$PWD/google_drive_key:/run/secrets/google_drive_key:ro"` as for Home Assistant. In Coolify, add a **file** under **Persistent Storage** with that destination path and paste the content there. Then delete the download.
+6. In Google Drive, share a folder or a file with the address of the service account, as **Viewer**. The address ends in `.iam.gserviceaccount.com`.
+7. Add this to `workspace.yaml` on the volume:
+
+   ```yaml
+   connectors:
+     google-drive:
+       owners: [you@example.com]     # the Google accounts that share; anything from others is left out
+       secret: google_drive_key      # the name of the secret file
+   ```
+
+8. Run it: `docker exec lifehub lifehub ingest run`.
+
+Everything below a shared folder is listed, also what you add later. Start with a folder of papers and not with your photos. Each item becomes a source. Link one to a thing in your graph, or ask an agent to propose it, and `get_context` shows the link. An agent needs its own access to Drive to read the file.
+
+A file that you delete or stop sharing is marked as gone after two runs. The container needs a way out to `oauth2.googleapis.com` and `www.googleapis.com`.
+
 ## Markdown exports
 
-The Life Hub can read a folder with Markdown files, for example an export from Notion or Drive. Put the folder on the volume and set `connectors.vault.root` in `workspace.yaml`. Unlike the Home Assistant connector, this one keeps the words of each file in the graph, sorted and without their order, so that search finds them. Leave it off for text that you do not want there.
+The Life Hub can read a folder with Markdown files, for example an export from Notion or Drive. Put the folder on the volume and set `connectors.vault.root` in `workspace.yaml`. Unlike the other connectors, this one keeps the words of each file in the graph, sorted and without their order, so that search finds them. Leave it off for text that you do not want there.
 
 ## Measured
 
