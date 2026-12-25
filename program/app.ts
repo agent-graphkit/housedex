@@ -2,6 +2,7 @@
 import { type Program, type ProgramOptions, programOf } from "@graphkit/cli/program";
 import { fireflyConnector } from "@graphkit/connector-firefly-iii";
 import { googleDriveConnector } from "@graphkit/connector-google-drive";
+import { grocyConnector } from "@graphkit/connector-grocy";
 import { homeAssistantConnector } from "@graphkit/connector-home-assistant";
 import { notionConnector } from "@graphkit/connector-notion";
 import type { AppDefinition } from "@graphkit/core/app";
@@ -18,4 +19,4 @@ export const APP: AppDefinition = {
 };
 
 /** The Life Hub's program. A new connector is added here. Its default content policy is `none`: the graph holds pointers only. */
-export const lifeHub = (options: Omit<ProgramOptions, "vaultOptional"> = {}): Program => programOf(APP, [fireflyConnector, googleDriveConnector, homeAssistantConnector, notionConnector], { ...options, vaultOptional: true });
+export const lifeHub = (options: Omit<ProgramOptions, "vaultOptional"> = {}): Program => programOf(APP, [fireflyConnector, googleDriveConnector, grocyConnector, homeAssistantConnector, notionConnector], { ...options, vaultOptional: true });

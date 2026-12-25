@@ -32,7 +32,7 @@ describe("the model pack", () => {
     const model = loadModel(PACK);
     expect(model.findings).toEqual([]);
     expect(model.domains.map((d) => d.id)).toEqual(["finance", "legal-and-admin", "inventory", "home", "contacts", "health", "recipes", "travel", "hobbies", "projects"]);
-    expect(model.relations.map((r) => r.type)).toEqual(["STORED_IN", "DOCUMENTED_BY", "PURCHASED_VIA", "AUTOMATED_BY", "HANDLED_BY_SKILL", "PART_OF_PROJECT", "RELATED_TO"]);
+    expect(model.relations.map((r) => r.type)).toEqual(["STORED_IN", "USES_INGREDIENT", "DOCUMENTED_BY", "PURCHASED_VIA", "AUTOMATED_BY", "HANDLED_BY_SKILL", "PART_OF_PROJECT", "RELATED_TO"]);
     expect(model.relations.filter((r) => !r.vocabulary)).toEqual([]);
   });
 });

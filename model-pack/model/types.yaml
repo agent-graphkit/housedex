@@ -1,4 +1,4 @@
-# Add a type only when a question needs it. Five domains have none yet.
+# Add a type only when a question needs it. Four domains have none yet.
 - name: Appliance
   prefix: APL
   domain: inventory
@@ -9,6 +9,16 @@
   domain: inventory
   label: Item
   description: Anything else that the household owns and wants to find again
+- name: Product
+  prefix: PRD
+  domain: inventory
+  label: Product
+  description: Something that the household uses up and buys again, such as tomatoes or dishwasher tablets
+- name: Recipe
+  prefix: RCP
+  domain: recipes
+  label: Recipe
+  description: Something that the household cooks or bakes
 - name: Place
   prefix: PLC
   domain: home
