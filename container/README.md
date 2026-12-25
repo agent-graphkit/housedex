@@ -47,6 +47,19 @@ console.log(reply.status, await reply.text());
 JS
 ```
 
+The first run of a connector with a mapping can propose hundreds of items at once. This accepts everything that one connector proposed. Look at the list above first.
+
+```sh
+docker exec -i -e CONNECTOR=grocy lifehub node --input-type=module - <<'JS'
+import { readFileSync } from "node:fs";
+const { port, token } = JSON.parse(readFileSync("/data/.state/caid.json", "utf8"));
+const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+const { items } = await (await fetch(`http://127.0.0.1:${port}/review?proposer=connector:${process.env.CONNECTOR}`, { headers })).json();
+const reply = await fetch(`http://127.0.0.1:${port}/review/bulk/decide`, { method: "POST", headers, body: JSON.stringify({ decision: "confirm", ids: items.map((i) => i.id) }) });
+console.log(reply.status, `${items.length} proposals`);
+JS
+```
+
 An agent that may run commands on your machine could do the same. The rule steers agents that use the tools they were given; it is no lock.
 
 ## Let another container call it
@@ -110,6 +123,35 @@ Each item becomes a source, and nothing enters the review queue. Link one to a t
 When an item is missing in two runs in a row, its source is marked as gone. Nothing is deleted. An automation that you wrote in YAML without an `id` is not listed.
 
 The container needs a network on which it can reach Home Assistant. The one in `compose.yaml` has no way out, so follow the comments there. If your Home Assistant uses `https` with its own certificate authority, mount that certificate and name it in `NODE_EXTRA_CA_CERTS`.
+
+## Connect Grocy
+
+The Life Hub can list the recipes, products, locations, stores and equipment of Grocy, each with its name and a link to its page, and which products a recipe uses. It reads no stock, amounts or prices into the graph, and it changes nothing in Grocy. It was checked with Grocy 4.7.1.
+
+1. In Grocy, open **Manage API keys** in the wrench menu and add a key. A key can do everything its user can, so make a separate user without permissions for it if you want to be strict.
+2. Put the key in a file on the host, and mount it as `/run/secrets/grocy_api_key`, in the same way as the token of Home Assistant above.
+3. Your workspace keeps the model it started with. If its `model/types.yaml` has no `Recipe`, copy `Product` and `Recipe` from the [starting model](../model-pack/model/types.yaml), and copy `USES_INGREDIENT` and the new `from` of `STORED_IN` from its [relations](../model-pack/model/relations.yaml). The Life Hub makes a backup before it uses a changed model.
+4. Add this to `workspace.yaml` on the volume, under `connectors`, and restart the container:
+
+   ```yaml
+     grocy:
+       url: http://grocy.local             # where the container reaches Grocy
+       # link_url: https://grocy.example   # where you open it, when that is another address
+       secret: grocy_api_key               # the name of the secret file
+       mapping:                            # what it proposes to add; without this it only lists
+         items:
+           recipe: { type: Recipe }
+           product: { type: Product }
+           location: { type: Place }
+         links:
+           ingredient: { relation: USES_INGREDIENT }
+           included_recipe: { relation: USES_INGREDIENT }
+           location: { relation: STORED_IN }
+   ```
+
+5. The restart runs it. After that it runs at each start and with `docker exec lifehub lifehub ingest run`.
+
+What it proposes waits until you [decide](#decide-what-agents-propose). Stores and equipment stay links only, because a device can already be in your graph.
 
 ## Connect Firefly III
 
