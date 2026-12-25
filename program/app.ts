@@ -11,6 +11,7 @@ export const APP: AppDefinition = {
   levels: { "review.decide": "blocked" },
   // Possible, but blocked until the user allows a connector's writes (FEAT-079).
   externalWrites: true,
+  suggestLinks: true,
   guardedQueries: { profiles: ["general"] },
 };
 

@@ -138,6 +138,12 @@ The names that you gave your accounts are in the graph, so an account number in 
 
 On a computer, Actual has no page for a single payment, category or schedule. Those links open its account, the budget or the list of schedules.
 
+## Suggested links
+
+After each ingest the Life Hub looks for items that name something in your graph, in any connected app. A payment with the note `kitchen dishwasher` gets a proposed link to your dishwasher. It compares whole names, so give a thing the other names that you use for it as aliases, such as `Vaatwasser`. Nothing counts until you accept it, as [above](#decide-what-agents-propose), and a link that you reject does not come back. At most 30 wait at one time.
+
+An item can only be linked to something that is in your graph. Start with the things that matter, or let a mapping propose them.
+
 ## Markdown exports
 
 The Life Hub can read a folder with Markdown files, for example an export from Notion or Drive. Put the folder on the volume and set `connectors.vault.root` in `workspace.yaml`. Unlike the Home Assistant connector, this one keeps the words of each file in the graph, sorted and without their order, so that search finds them. Leave it off for text that you do not want there.
