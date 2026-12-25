@@ -1,127 +1,68 @@
-// The graph card (FEAT-084): fills a dashboard tab with the Life Hub's graph. It asks Home Assistant, never the
-// Life Hub, and it changes nothing.
-import { buildGraph, fit, listOf, LOOSE, otherEnd, placeOf, sceneOf, YOU } from "./graph.js";
+// The graph card (FEAT-084, FEAT-085): fills a dashboard tab with the Life Hub's graph. It asks Home Assistant,
+// never the Life Hub, and it changes nothing. The drawing libraries load when the card first shows.
+import { around, buildHome, choices, find, groupsOf, mostLinked, NOT_LINKED, other, quickFilters, START, visible, wayBetween, wordsOf } from "./graph.js";
+import { ICONS } from "./icons.js";
+import { STYLE } from "./style.js";
 
-/** The design's color and icon per domain of the starting model. Any other domain gets the accent. */
-const DOMAINS = {
-  finance: ["#B7791F", "mdi:wallet-outline"],
-  "legal-and-admin": ["#4F6BC4", "mdi:file-document-outline"],
-  inventory: ["#0F766E", "mdi:cube-outline"],
-  home: ["#C2562E", "mdi:home-outline"],
-  contacts: ["#A0489B", "mdi:account-group-outline"],
-  health: ["#4C8C3A", "mdi:heart-pulse"],
-  recipes: ["#2B7FA8", "mdi:silverware-fork-knife"],
-  travel: ["#7A5BC7", "mdi:map-marker-outline"],
-  hobbies: ["#7A7F16", "mdi:palette-outline"],
-  projects: ["#8A5A3C", "mdi:source-branch"],
-};
-const LOOSE_COLOR = "#7C8592";
+const NARROW = 760;
 const LONGEST_LIST = 200;
+const MOST_HITS = 8;
+const LOOSE_NOTE = "By room, as in Home Assistant. These are not links in the Life Hub.";
 
-const colorOf = (item) => (item.loose || item.kind === "source" || item.kind === "note" ? LOOSE_COLOR : (DOMAINS[item.domain]?.[0] ?? "var(--primary-color)"));
-const iconOf = (item) => {
-  if (item.kind === "room" || item.standsIn) return "mdi:floor-plan";
-  if (item.id === LOOSE) return "mdi:link-variant-off";
-  if (item.kind === "hub") return DOMAINS[item.domain]?.[1] ?? "mdi:shape-outline";
-  if (item.link?.page === "devices") return "mdi:devices";
-  if (item.link?.page === "automation") return "mdi:robot-outline";
-  if (item.kind === "source" || item.kind === "note") return "mdi:file-link-outline";
-  return DOMAINS[item.domain]?.[1] ?? "mdi:circle-outline";
-};
-const kindOf = (item) => item.type ?? (item.standsIn || item.kind === "room" ? "Room" : item.link?.page === "devices" ? "Device" : item.link?.page === "automation" ? "Automation" : item.kind === "note" ? "Note" : "File or page");
+/** Names come from outside, so every text goes through this before it joins the page. */
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const svg = (icon) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[icon] ?? ICONS.thing}"/></svg>`;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-/** An element with its attributes and children. Texts become text nodes, so a name can never be markup. */
-function el(tag, attributes = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attributes)) {
-    if (v === undefined || v === false) continue;
-    if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
-    else if (k === "style") node.style.cssText = v;
-    else node.setAttribute(k, v === true ? "" : String(v));
-  }
-  node.append(...children.filter((c) => c !== undefined && c !== false));
-  return node;
-}
-const icon = (name) => el("ha-icon", { icon: name, "aria-hidden": "true" });
-const svg = (tag, attributes) => {
-  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  for (const [k, v] of Object.entries(attributes)) node.setAttribute(k, String(v));
-  return node;
-};
-
-const STYLE = `
-:host { display: block; --line: var(--divider-color, #E3E0D8); --quiet: var(--secondary-text-color, #5A6270); --text: var(--primary-text-color, #1E2227); --surface: var(--card-background-color, #fff); --accent: var(--primary-color, #0F766E); --mark: var(--warning-color, #B45309); }
-* { box-sizing: border-box; }
-.card { position: relative; display: flex; flex-direction: column; height: calc(100vh - var(--header-height, 56px) - var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); height: calc(100dvh - var(--header-height, 56px) - var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); min-height: 320px; overflow: hidden; color: var(--text); background: var(--primary-background-color, #F6F5F1); font-family: "Plus Jakarta Sans", var(--ha-font-family-body, Inter), system-ui, sans-serif; font-size: 14px; }
-button, a.button, input { font: inherit; color: inherit; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-button, a.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; cursor: pointer; text-decoration: none; }
-button:hover, a.button:hover { border-color: var(--quiet); }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--surface); }
-ha-icon { --mdc-icon-size: 18px; flex: none; }
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; }
-.bar h2 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bar input { flex: 0 1 260px; min-width: 0; padding: 0 12px; font-size: 16px; }
-.toggle { display: flex; } .toggle button:first-child { border-radius: 10px 0 0 10px; } .toggle button:last-child { border-radius: 0 10px 10px 0; border-left: 0; }
-.icon { width: 44px; padding: 0; }
-.body { position: relative; flex: 1; min-height: 0; display: flex; }
-.space { position: relative; flex: 1; min-width: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
-.world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
-.world svg { position: absolute; overflow: visible; width: 1px; height: 1px; pointer-events: none; }
-.pill { position: absolute; justify-content: flex-start; min-height: 0; padding: 0 10px; border-radius: 8px; border-color: color-mix(in srgb, var(--c) 45%, var(--line)); font-size: 13px; }
-.pill::after { content: ""; position: absolute; inset: -6px; }
-.pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pill ha-icon { color: var(--c); }
-.pill .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
-.pill .dot.file { border-radius: 2px; }
-.pill.hub { background: color-mix(in srgb, var(--c) 14%, var(--surface)); border-color: var(--c); font-weight: 600; }
-.pill .count { margin-left: auto; font-weight: 400; color: var(--quiet); }
-.pill.you { justify-content: center; border-radius: 50%; background: var(--text); color: var(--surface); font-size: 17px; font-weight: 600; }
-.pill.more { color: var(--quiet); border-style: dashed; }
-.pill.proposed { border-style: dashed; }
-.pill.selected { border: 2px solid var(--mark); }
-.dim { opacity: 0.35; }
-line { stroke: var(--quiet); stroke-opacity: 0.45; stroke-width: 1.2; }
-line.link { stroke-opacity: 0.6; } line.loose, line.proposed { stroke-dasharray: 5 4; } line.on { stroke: var(--mark); stroke-opacity: 1; stroke-width: 2.2; }
-.words { position: absolute; transform: translate(-50%, -50%); padding: 1px 7px; border: 1px solid var(--mark); border-radius: 5px; background: var(--surface); font-size: 11.5px; white-space: nowrap; pointer-events: none; }
-.zoom { position: absolute; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; }
-.note { position: absolute; left: 16px; bottom: 16px; max-width: calc(100% - 100px); color: var(--quiet); font-size: 12.5px; pointer-events: none; }
-.panel { width: 320px; flex: none; margin: 0 16px 16px 0; padding: 16px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.panel header { display: flex; align-items: flex-start; gap: 10px; } .panel h3 { flex: 1; min-width: 0; margin: 0; font-size: 17px; overflow-wrap: anywhere; }
-.panel header ha-icon { color: var(--c); margin-top: 2px; }
-.panel p { margin: 6px 0 14px; color: var(--quiet); } .panel h4 { margin: 16px 0 4px; font-size: 13px; }
-.panel .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.close { margin: -10px -10px 0 0; border: 0; background: none; }
-.primary { background: var(--accent) !important; border-color: var(--accent) !important; color: var(--text-primary-color, #fff) !important; }
-ul { list-style: none; margin: 0; padding: 0; } li + li { border-top: 1px solid var(--line); }
-.row { width: 100%; min-height: 52px; padding: 6px 4px; justify-content: flex-start; border: 0; border-radius: 6px; background: none; text-align: left; }
-.row ha-icon { color: var(--c); } .row div { min-width: 0; } .row small { display: block; color: var(--quiet); font-size: 12.5px; } .row b { display: block; font-weight: 500; overflow-wrap: anywhere; }
-.list { flex: 1; min-width: 0; overflow-y: auto; margin: 0 16px 16px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.message { margin: auto; padding: 24px; max-width: 420px; text-align: center; } .message p { color: var(--quiet); }
-@media (max-width: 700px) {
-  .bar { padding: 8px 12px; } .bar h2 { flex-basis: 40%; } .bar input { order: 3; flex: 1 1 100%; } .toggle span { display: none; } .toggle button { width: 48px; padding: 0; }
-  .panel { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; width: auto; max-height: 45%; margin: 0; border-radius: 16px 16px 0 0; border-width: 1px 0 0; box-shadow: 0 -6px 24px rgb(0 0 0 / 14%); }
-  .list { margin: 0 12px 12px; }
-  .zoom button:not(.fit) { display: none; }
-}`;
+const seg = (id, label, soft, buttons) => `<div class="seg ${soft ? "soft" : ""}" id="${id}" role="group" aria-label="${label}">${buttons.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join("")}</div>`;
+const FRAME = `
+<div class="all">
+  <header>
+    ${seg("view", "View", false, [["home", "Whole home"], ["one", "One thing"], ["list", "List"]])}
+    ${seg("mode", "Layout", true, [["space", "3D"], ["layers", "Layers"], ["flat", "Flat"]])}
+    ${seg("depth", "How far to look", true, [["1", "1 step"], ["2", "2 steps"], ["3", "3 steps"]])}
+    ${seg("by", "Group by", true, [["domain", "By domain"], ["room", "By room"]])}
+  </header>
+  <main id="stage">
+    <div id="space" role="img" aria-label="The whole home as a graph. The list shows the same things as text."></div>
+    <div id="labels" aria-hidden="true"></div>
+    <div id="cards"></div>
+    <div id="list"></div>
+    <p id="note"></p>
+    <div id="wait" role="status">Reading the graph</div>
+    <div id="empty" hidden><p>Nothing matches these filters.</p><button class="main" data-do="reset">Show everything</button></div>
+    <nav id="quick" aria-label="Quick views"></nav>
+    <aside id="filters" aria-label="Filters">
+      <div class="top"><b>Filters</b><button class="icon" data-do="filters" aria-label="Close the filters">${svg("close")}</button></div>
+      <div class="find"><input id="search" type="search" placeholder="Find anything" aria-label="Find anything" autocomplete="off"><ul id="hits" hidden></ul></div>
+      <div id="choices"></div>
+    </aside>
+    <aside id="panel" aria-label="Details" hidden></aside>
+    <div id="banner" role="status" hidden></div>
+    <footer><button id="open" data-do="filters"></button><p id="count" role="status"></p><ul id="legend"></ul></footer>
+    <div id="tools" role="toolbar" aria-label="Camera"></div>
+    <div id="tip" role="tooltip" hidden></div>
+  </main>
+</div>`;
 
 class LifeHubGraphCard extends HTMLElement {
   #hass;
-  #graph;
-  #problem;
+  #home;
   #loading = false;
-  #trail = [YOU];
-  #selected;
-  #list = false;
-  #within;
-  #words = "";
-  #view = { zoom: 1, x: 0, y: 0 };
-  #parts;
-  #fingers = new Map();
-  #dragged = false;
-  #size;
-  #scene;
-  #watch = new ResizeObserver(() => this.#resized());
+  #started = false;
+  #small;
+  #dark;
+  #colors;
+  #groups;
+  #seen;
+  #space;
+  #cards;
+  #cardsLoading;
+  #turning = false;
+  #hit = 0;
+  #state = { view: "home", mode: undefined, by: "room", depth: "1", filter: START, selected: null, focus: null, trail: [], open: undefined, picking: null, way: null };
+  #sized = new ResizeObserver(() => this.#resized());
   #onVisible = () => document.visibilityState === "visible" && this.#load();
 
   setConfig() {
@@ -129,353 +70,462 @@ class LifeHubGraphCard extends HTMLElement {
   }
 
   set hass(hass) {
-    const first = this.#hass === undefined;
+    const first = this.#hass === undefined, dark = hass.themes?.darkMode === true, theme = hass.themes?.theme;
     this.#hass = hass;
-    if (first && this.isConnected) this.#load();
+    if (this.#dark !== undefined && this.#dark !== `${dark}${theme}`) setTimeout(() => this.#paint());
+    this.#dark = `${dark}${theme}`;
+    if (first && this.isConnected) this.#start();
   }
 
   connectedCallback() {
-    this.#frame();
-    document.addEventListener("visibilitychange", this.#onVisible);
-    if (this.#hass !== undefined) this.#load();
+    if (this.#hass !== undefined) this.#start();
   }
 
   disconnectedCallback() {
-    document.removeEventListener("visibilitychange", this.#onVisible);
-    this.#watch.disconnect();
+    // Home Assistant moves a card by taking it out and putting it back.
+    setTimeout(() => !this.isConnected && this.#stop());
   }
 
   getCardSize() {
     return 12;
   }
 
+  #$(id) {
+    return this.shadowRoot.getElementById(id);
+  }
+
+  #start() {
+    if (this.#started) return;
+    this.#started = true;
+    this.shadowRoot.innerHTML = `<link rel="stylesheet" href="${new URL("lib/flow.css", import.meta.url).href}"><style>${STYLE}</style>${FRAME}`;
+    this.#listen(this.shadowRoot.querySelector(".all"));
+    this.#small = undefined;
+    this.#resized();
+    this.#sized.observe(this);
+    document.addEventListener("visibilitychange", this.#onVisible);
+    this.#load();
+  }
+
+  #stop() {
+    if (!this.#started) return;
+    this.#started = false;
+    document.removeEventListener("visibilitychange", this.#onVisible);
+    this.#sized.disconnect();
+    this.#space?.destroy();
+    this.#cards?.destroy();
+    this.#space = this.#cards = this.#cardsLoading = this.#home = this.#seen = undefined;
+    this.#turning = false;
+  }
+
   async #load() {
     if (this.#loading) return;
     this.#loading = true;
+    let home;
     try {
-      const answer = await this.#hass.callWS({ type: "lifehub/graph" });
-      this.#graph = buildGraph(answer, { areas: this.#hass.areas, devices: this.#hass.devices });
-      this.#problem = undefined;
-      this.#trail = this.#trail.filter((id) => this.#graph.items.has(id));
-      if (this.#trail.length === 0) this.#trail = [YOU];
-      if (!this.#graph.items.has(this.#selected)) this.#selected = undefined;
-      if (!this.#graph.items.has(this.#within)) this.#within = undefined;
+      home = buildHome(await this.#hass.callWS({ type: "lifehub/graph" }), { areas: this.#hass.areas, devices: this.#hass.devices });
     } catch (e) {
-      this.#problem = e?.code === "unknown_command" ? "Home Assistant has not loaded the Life Hub component." : (e?.message ?? "The graph could not be read.");
+      const why = e?.code === "unknown_command" ? "Home Assistant has not loaded the Life Hub component." : (e?.message ?? "The graph could not be read.");
+      this.#home = undefined;
+      this.#say(`<h3>The graph can't be shown</h3>${esc(why)}<br><button class="main" data-do="retry">Try again</button>`);
+      return;
     } finally {
       this.#loading = false;
     }
-    this.#draw();
+    if (!this.#started) return;
+    const s = this.#state, was = this.#home;
+    // Nothing new, such as after a look at another browser tab: the drawing stays as it is.
+    if (was !== undefined && same([home.nodes.map((n) => [n.id, n.title, n.proposed, [...n.rooms]]), home.links], [was.nodes.map((n) => [n.id, n.title, n.proposed, [...n.rooms]]), was.links])) return;
+    this.#home = home;
+    if (home.nodes.length === 0) return void this.#say("<h3>Nothing here yet</h3>The Life Hub holds no items.");
+    this.#say(this.#space === undefined ? "Loading the drawing" : "");
+    if (!home.byId.has(s.selected)) s.selected = null;
+    if (!home.byId.has(s.focus)) s.focus = mostLinked(home)?.id ?? null;
+    s.trail = s.trail.filter((id) => home.byId.has(id));
+    s.way = s.picking = null;
+    this.#paint();
+    if (this.#space === undefined) await this.#loadSpace();
   }
 
-  /** The parts that stay: only their contents change, so that the search keeps the keyboard. */
-  #frame() {
-    if (this.#parts !== undefined) {
-      this.#watch.observe(this.#parts.body);
-      return;
+  async #loadSpace() {
+    try {
+      const { space } = await import("./space.js");
+      if (!this.#started) return;
+      const made = await space(this.#$("space"), this.#$("labels"), { select: (id) => this.#select(id), hover: (id, at) => this.#hover(id, at) });
+      if (!this.#started) return made.destroy();
+      this.#space = made;
+      this.#say("");
+      this.#update();
+    } catch (e) {
+      console.error("Life Hub graph:", e);
+      this.#noDrawing();
     }
-    const search = el("input", { type: "search", placeholder: "Find anything", "aria-label": "Find anything in the graph", oninput: () => this.#find(search.value) });
-    const p = {
-      search,
-      title: el("h2"),
-      back: el("button", { class: "icon", "aria-label": "Back", onclick: () => this.#back() }, icon("mdi:arrow-left")),
-      graphButton: el("button", { "aria-label": "Graph", onclick: () => this.#show(false) }, icon("mdi:graph-outline"), el("span", {}, "Graph")),
-      listButton: el("button", { "aria-label": "List", onclick: () => this.#show(true) }, icon("mdi:format-list-bulleted"), el("span", {}, "List")),
-      body: el("div", { class: "body" }),
-    };
-    this.#parts = p;
-    this.shadowRoot.append(el("style", {}, STYLE), el("div", { class: "card" }, el("div", { class: "bar" }, p.back, p.title, p.search, el("div", { class: "toggle" }, p.graphButton, p.listButton)), p.body));
-    this.#watch.observe(p.body);
-    this.#draw();
   }
 
-  get #small() {
-    return (this.#size?.width ?? 0) <= 700;
+  /** Without the drawing the list still has everything. */
+  #noDrawing() {
+    this.#say("");
+    this.#state.view = "list";
+    this.#$("view").querySelectorAll('[data-v="home"],[data-v="one"]').forEach((b) => (b.disabled = true));
+    this.#update();
+    this.#$("list").insertAdjacentHTML("afterbegin", "<p role='alert'>The drawing can't start here, so this is the list. The browser may have no 3D support, or the component was copied without its libraries.</p>");
   }
 
-  get #focus() {
-    return this.#trail.at(-1);
-  }
-
-  #go(id) {
-    if (id !== this.#focus) this.#trail.push(id);
-    const { kind } = this.#graph.items.get(id);
-    this.#selected = ["you", "hub", "room"].includes(kind) ? undefined : id;
-    this.#leaveList();
-    this.#draw();
-  }
-
-  #leaveList() {
-    this.#list = false;
-    this.#within = undefined;
-    this.#words = this.#parts.search.value = "";
-  }
-
-  #back() {
-    if (this.#list) this.#leaveList();
-    else if (this.#trail.length > 1) this.#trail.pop();
-    this.#selected = undefined;
-    this.#draw();
-  }
-
-  #show(list) {
-    if (list) this.#list = true;
-    else this.#leaveList();
-    this.#draw();
-  }
-
-  #find(words) {
-    this.#words = words;
-    this.#list = words.trim() !== "" || this.#list;
-    this.#draw();
-  }
-
-  #select(id) {
-    this.#selected = id;
-    const place = this.#scene?.places.get(id);
-    // On a phone the details cover the lower part, so the selected thing moves above them.
-    if (place !== undefined && this.#small) this.#view = { ...this.#view, x: this.#size.width / 2 - place.x * this.#view.zoom, y: this.#size.height * 0.27 - place.y * this.#view.zoom };
-    this.#draw(false);
-  }
-
-  #open(link) {
-    // A page of Home Assistant opens in place, as its own links do.
-    history.pushState(null, "", link.href);
-    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+  #say(html) {
+    const wait = this.#$("wait");
+    wait.hidden = html === "";
+    wait.innerHTML = html;
+    this.shadowRoot.querySelector(".all").classList.toggle("quiet", this.#home === undefined);
   }
 
   #resized() {
-    const { width, height } = this.#parts.body.getBoundingClientRect();
-    const was = this.#size;
-    this.#size = { width, height };
-    if (was === undefined || Math.abs(was.width - width) > 2 || Math.abs(was.height - height) > 2) this.#draw();
+    const small = this.clientWidth > 0 && this.clientWidth <= NARROW;
+    if (small === this.#small) return;
+    const s = this.#state;
+    this.#small = small;
+    s.mode ??= small ? "flat" : "space";
+    s.open = !small;
+    this.shadowRoot.querySelector(".all").classList.toggle("small", small);
+    if (this.#home !== undefined) this.#update(), this.#refit();
   }
 
-  /** `refit` is false when only the selection changed, so that the drawing stays where the user put it. */
-  #draw(refit = true) {
-    const p = this.#parts;
-    if (p === undefined) return;
-    const graph = this.#graph;
-    const here = graph?.items.get(this.#list ? (this.#within ?? YOU) : this.#focus);
-    p.title.textContent = here === undefined || here.id === YOU ? "Graph" : here.title;
-    p.back.hidden = !this.#list && this.#trail.length === 1;
-    p.back.style.display = p.back.hidden ? "none" : "";
-    p.graphButton.setAttribute("aria-pressed", String(!this.#list));
-    p.listButton.setAttribute("aria-pressed", String(this.#list));
+  /** Reads the colors of the theme: a canvas cannot use CSS variables. */
+  #paint() {
+    if (this.#home === undefined || !this.#started) return;
+    const probe = document.createElement("i");
+    this.shadowRoot.querySelector(".all").append(probe);
+    const css = (name) => ((probe.style.color = `var(${name})`), getComputedStyle(probe).color);
+    this.#colors = { dark: this.#hass.themes?.darkMode === true, accent: css("--accent"), line: css("--edge"), page: css("--page"), font: getComputedStyle(probe).fontFamily };
+    probe.remove();
+    this.#update(true);
+  }
 
-    if (graph === undefined || this.#problem !== undefined) {
-      p.body.replaceChildren(
-        this.#problem === undefined
-          ? el("div", { class: "message", role: "status" }, "Reading the graph…")
-          : el("div", { class: "message", role: "alert" }, el("h3", {}, "The graph can't be shown"), el("p", {}, this.#problem), el("button", { onclick: () => this.#load() }, "Try again")),
-      );
+  /** The space that the panels leave free, so that the drawing is never under them. */
+  #room() {
+    const panel = this.#$("panel"), top = this.#state.view === "home" || this.#state.way ? 60 : 8;
+    if (this.#small) return { left: 0, right: 0, top, bottom: panel.hidden ? 76 : panel.offsetHeight };
+    return { left: this.#state.open ? 296 : 0, right: panel.hidden ? 0 : 364, top, bottom: 66 };
+  }
+
+  // -------------------------------------------------------------- drawing all of it
+
+  #update(refilter = false) {
+    const s = this.#state, home = this.#home;
+    if (refilter || this.#seen === undefined) {
+      this.#seen = visible(home, s.filter, new Set([...(s.way ? [...s.way.ids, ...s.way.links.map((l) => l.id)] : []), ...(s.selected ? [s.selected] : [])]));
+    }
+    this.#groups = groupsOf(home, s.by, this.#colors.dark);
+    const $ = (id) => this.#$(id), whole = s.view === "home", one = s.view === "one", list = s.view === "list";
+    for (const id of ["view", "mode", "by", "depth"]) for (const b of $(id).children) b.setAttribute("aria-pressed", String(b.dataset.v === s[id]));
+    $("mode").hidden = !whole;
+    $("depth").hidden = !one;
+    $("by").hidden = list;
+    $("space").hidden = $("labels").hidden = $("quick").hidden = !whole;
+    $("cards").hidden = !one;
+    $("list").hidden = !list;
+    $("tools").hidden = list;
+    $("stage").className = [s.open ? "" : "closed", s.selected ? "panel" : "", s.view].join(" ");
+    $("quick").innerHTML = quickFilters(home).map((q, i) => `<button data-quick="${i}" aria-pressed="${same(q.filter, s.filter)}">${esc(q.title)}</button>`).join("");
+    $("note").textContent = !whole ? "" : home.truncated ? "The graph is larger than the Life Hub sends at once. The best-linked items are shown." : s.by === "room" && (home.links.length === 0 || same(s.filter.domains, [NOT_LINKED])) ? LOOSE_NOTE : "";
+    $("empty").hidden = this.#seen.nodes.length > 0 || one;
+    this.#drawFilters();
+    this.#drawPanel();
+    this.#drawBanner();
+    this.#drawTools();
+    if (whole) this.#drawSpace();
+    else if (one) this.#drawCards();
+    else this.#drawList();
+  }
+
+  #lit() {
+    const { way, selected } = this.#state;
+    if (way) return { nodes: new Set(way.ids), links: new Set(way.links.map((l) => l.id)) };
+    if (!selected) return null;
+    const { links } = this.#home.byId.get(selected);
+    return { nodes: new Set([selected, ...links.flatMap((l) => [l.from, l.to])]), links: new Set(links.map((l) => l.id)) };
+  }
+
+  #drawSpace() {
+    const s = this.#state, { nodes, links } = this.#seen, hidden = this.#home.nodes.length - nodes.length;
+    this.#$("count").textContent = `${plural(nodes.length, "item")}, ${plural(links.length, "link")}${hidden > 0 ? `, ${hidden} hidden` : ""}`;
+    this.#drawLegend(nodes);
+    this.#space?.show({ graph: this.#seen, mode: s.mode, by: s.by, selected: s.selected, lit: this.#lit(), colors: this.#colors, colorOf: this.#groups.colorOf, groups: this.#groups.list, groupOf: this.#groups.of, room: () => this.#room() });
+  }
+
+  #drawCards() {
+    const s = this.#state, home = this.#home, focus = home.byId.get(s.focus);
+    if (focus === undefined) {
+      this.#$("cards").hidden = true;
+      this.#$("count").textContent = "";
+      this.#drawLegend([]);
+      return this.#say("<h3>Nothing is linked yet</h3>Once things in the Life Hub are linked, this shows one of them with everything that belongs to it.");
+    }
+    const nodes = new Set(this.#seen.nodes.map((n) => n.id)), links = new Set(this.#seen.links.map((l) => l.id));
+    const { steps, left } = s.way ? { steps: new Map(s.way.ids.map((id, i) => [id, i])), left: 0 } : around(home, s.focus, Number(s.depth), (n, l) => nodes.has(n.id) && links.has(l.id));
+    // One step away: only the links of the item itself, so that the drawing stays calm.
+    const shown = s.way ? s.way.links : home.links.filter((l) => steps.has(l.from) && steps.has(l.to) && links.has(l.id) && (s.depth !== "1" || l.from === s.focus || l.to === s.focus));
+    const n = steps.size - 1;
+    this.#$("count").textContent = s.way ? `${plural(steps.size, "item")} on the way` : n === 0 ? `Nothing shows around ${focus.title} with these filters` : `${focus.title} and ${plural(n, "item")} around it${left > 0 ? `, ${left} more in its details or the list` : ""}`;
+    this.#drawLegend([...steps.keys()].map((id) => home.byId.get(id)));
+    if (this.#cards === undefined) {
+      this.#say("Loading the drawing");
+      this.#cardsLoading ??= import("./cards.js")
+        .then(({ cards }) => cards(this.#$("cards"), { select: (id) => this.#select(id) }))
+        .then((made) => {
+          if (!this.#started) return made.destroy();
+          this.#cards = made;
+          this.#say("");
+          this.#update();
+        })
+        .catch((e) => (console.error("Life Hub graph:", e), this.#started && this.#noDrawing()));
       return;
     }
-    if (graph.total === 0) {
-      p.body.replaceChildren(el("div", { class: "message" }, el("h3", {}, "Nothing here yet"), el("p", {}, "The Life Hub holds no items.")));
-      return;
+    this.#cards.show({ home, focus: s.way ? s.way.ids[0] : s.focus, steps, links: shown, selected: s.selected, small: this.#small, colorOf: this.#groups.colorOf, room: () => this.#room() });
+  }
+
+  #row(n, about, attribute) {
+    return `<button class="link" data-${attribute}="${esc(n.id)}" style="--c:${this.#groups.colorOf(n)}"><i class="${n.shape}">${svg(n.icon)}</i><span><b>${esc(n.title)}</b><small>${esc(about)}</small></span></button>`;
+  }
+
+  #roomOf(n) {
+    return n.shape !== "room" && n.rooms.size === 1 ? this.#home.rooms.find((r) => n.rooms.has(r.id)).title : "";
+  }
+
+  #drawList() {
+    const all = [...this.#seen.nodes].sort((a, b) => a.title.localeCompare(b.title)), rest = all.length - LONGEST_LIST;
+    this.#$("list").innerHTML = all.slice(0, LONGEST_LIST).map((n) => this.#row(n, [n.label, this.#roomOf(n), n.links.length > 0 ? plural(n.links.length, "link") : "not linked yet", n.proposed ? "suggested" : ""].filter(Boolean).join(", "), "item")).join("") + (rest > 0 ? `<p>${rest} more. Filter or search to find them.</p>` : "");
+  }
+
+  #drawLegend(nodes) {
+    const used = new Set(nodes.map(this.#groups.of));
+    this.#$("legend").innerHTML = this.#groups.list.filter((g) => used.has(g.id)).map((g) => `<li><i style="--c:${g.color}"></i>${esc(g.title)}</li>`).join("") + (nodes.some((n) => n.proposed) ? `<li><i class="dash"></i>Suggested</li>` : "");
+  }
+
+  #drawFilters() {
+    const o = choices(this.#home), s = this.#state, f = s.filter, box = this.#$("choices");
+    const colors = new Map(this.#groups.list.map((g) => [g.id, g.color]));
+    const rows = (key) => o[key].map((x) => `<button class="row${f[key].length > 0 && !f[key].includes(x.id) ? " off" : ""}" style="--c:${colors.get(x.id) ?? "var(--edge)"}" data-pick="${key}" data-id="${esc(x.id)}" aria-pressed="${f[key].includes(x.id)}"><i class="dot"></i><span>${esc(x.label)}</span><small>${x.count}</small></button>`).join("");
+    const chips = (key) => `<div class="chips">${o[key].map((x) => `<button data-pick="${key}" data-id="${esc(x.id)}" aria-pressed="${f[key].includes(x.id)}">${esc(x.label)}</button>`).join("")}</div>`;
+    const flip = (key, label, n) => (n === 0 ? "" : `<button class="row switch" role="switch" aria-checked="${f[key]}" data-flip="${key}"><span>${label}</span><small>${n}</small><i></i></button>`);
+    const part = (title, key, draw) => (o[key].length < 2 && f[key].length === 0 ? "" : `<h2>${title}${f[key].length > 0 ? `<button data-all="${key}">All</button>` : ""}</h2>${draw(key)}`);
+    const domains = part("Domain", "domains", rows), rooms = part("Room", "rooms", s.by === "room" ? rows : chips);
+    const more = flip("proposed", "Suggested by the assistant", o.proposed) + flip("sources", "Files and pages behind things", o.sources) + (o.domains.length > 1 ? flip("loose", "Not linked yet", o.loose) : "");
+    // The choices are drawn again after each pick, so the keyboard goes back to where it was.
+    const at = this.shadowRoot.activeElement?.closest?.("[data-pick],[data-flip]");
+    const mark = at && (at.dataset.flip ? `[data-flip="${at.dataset.flip}"]` : `[data-pick="${at.dataset.pick}"][data-id="${CSS.escape(at.dataset.id)}"]`);
+    box.innerHTML = (s.by === "room" ? rooms + domains : domains + rooms) + part("Kind of thing", "types", chips) + part("Kind of link", "links", chips) + (more ? `<h2>Also show</h2>${more}` : "") + `<button class="plain reset" data-do="reset" ${same(f, START) ? "disabled" : ""}>Show everything</button>`;
+    if (mark) box.querySelector(mark)?.focus();
+    const n = f.domains.length + f.rooms.length + f.types.length + f.links.length;
+    this.#$("open").innerHTML = svg("filter") + (n > 0 ? `Filters (${n})` : "Filters");
+  }
+
+  #drawPanel() {
+    const s = this.#state, home = this.#home, p = this.#$("panel"), n = s.selected && home.byId.get(s.selected);
+    p.hidden = !n || (this.#small && s.picking !== null);
+    if (!n) return;
+    const by = Map.groupBy ? Map.groupBy(n.links, (l) => wordsOf(l, n.id)) : n.links.reduce((m, l) => m.set(wordsOf(l, n.id), [...(m.get(wordsOf(l, n.id)) ?? []), l]), new Map());
+    const domain = home.domains.find((d) => d.id === n.domain)?.title ?? "";
+    // Settings pages of Home Assistant open for administrators only.
+    const open = n.link === undefined || (n.link.page !== undefined && this.#hass.user?.is_admin !== true) ? "" : n.link.page === undefined ? `<a class="main" href="${esc(n.link.href)}" target="_blank" rel="noopener noreferrer">${svg("open")}Open</a>` : `<button class="main" data-do="page">${svg("open")}Open in Home Assistant</button>`;
+    const middle = s.view === "one" && s.focus === n.id && !s.way;
+    const linked = n.links.length === 0 ? "" : `${middle ? `<button class="plain" data-do="inspace">${svg("turn")}In the whole home</button>` : `<button class="${open ? "plain" : "main"}" data-do="cards">${svg("cards")}Show as cards</button>`}<button class="plain" data-do="pick">${svg("path")}How is it linked to…</button>`;
+    p.innerHTML = `<div class="top"><button class="icon" data-do="back" aria-label="Back" ${s.trail.length === 0 ? "hidden" : ""}>${svg("back")}</button><span></span><button class="icon" data-do="close" aria-label="Close the details">${svg("close")}</button></div>
+      <div class="who" style="--c:${this.#groups.colorOf(n)}"><i class="${n.shape}">${svg(n.icon)}</i><div><h3>${esc(n.title)}</h3><p>${[n.label, this.#roomOf(n), domain].filter((x, i, a) => x && a.indexOf(x) === i).map(esc).join(", ")}</p></div></div>
+      ${n.proposed ? `<p class="note">The assistant suggested this. It is not in effect until you approve it in the Life Hub.</p>` : ""}
+      ${n.links.length === 0 ? `<p class="about">Nothing in the Life Hub is linked to this yet.</p>` : ""}
+      ${n.link === undefined && n.path !== undefined ? `<p class="about">Kept at ${esc(n.path)}</p>` : ""}
+      ${open ? `<div class="acts">${open}</div>` : ""}${linked ? `<div class="acts">${linked}</div>` : ""}
+      ${[...by].map(([words, links]) => `<h2>${esc(words[0].toUpperCase() + words.slice(1))}</h2>${links.map((l) => { const x = other(home, l, n.id); return this.#row(x, x.label + (l.proposed || x.proposed ? ", suggested" : ""), "go"); }).join("")}`).join("")}`;
+  }
+
+  #drawBanner() {
+    const { picking, way, view } = this.#state, b = this.#$("banner"), t = (id) => esc(this.#home.byId.get(id).title);
+    b.hidden = picking === null && way === null;
+    if (picking !== null) b.innerHTML = `<span>Pick another thing to see how ${t(picking)} is linked to it</span><button data-do="done">Stop</button>`;
+    else if (way) b.innerHTML = `<span>${t(way.ids[0])} to ${t(way.ids.at(-1))}: ${plural(way.links.length, "step")}</span>${view === "home" ? `<button data-do="waycards">As cards</button>` : ""}<button data-do="done">Done</button>`;
+  }
+
+  #drawTools() {
+    const { view, mode } = this.#state, t = (act, icon, label, extra = "") => `<button data-do="${act}" aria-label="${label}" title="${label}" ${extra}>${svg(icon)}</button>`;
+    this.#$("tools").innerHTML = (view === "home" && mode !== "flat" ? t("turn", "turn", "Turn slowly", `aria-pressed="${this.#turning}"`) : "") + t("out", "minus", "Zoom out") + t("in", "plus", "Zoom in") + t("fit", "fit", "Fit everything");
+  }
+
+  // -------------------------------------------------------------- what the user does
+
+  get #drawing() {
+    return this.#state.view === "one" ? this.#cards : this.#space;
+  }
+  #refit() {
+    setTimeout(() => this.#drawing?.fit(), 20);
+  }
+
+  #hover(id, [x, y]) {
+    const tip = this.#$("tip"), n = id && this.#home?.byId.get(id);
+    this.#$("space").style.cursor = n ? "pointer" : "";
+    tip.hidden = !n || this.#small;
+    if (!n) return;
+    const box = this.#$("stage").getBoundingClientRect();
+    tip.innerHTML = `${esc(n.title)}<small>${esc(n.label)}${n.links.length > 0 ? `, ${plural(n.links.length, "link")}` : ""}</small>`;
+    tip.style.left = `${Math.min(x - box.left + 14, box.width - 200)}px`;
+    tip.style.top = `${y - box.top + 14}px`;
+  }
+
+  #select(id, { back = false, fly = false } = {}) {
+    const s = this.#state;
+    this.#$("tip").hidden = true;
+    if (s.picking !== null) {
+      if (!id || id === s.picking) return;
+      const way = wayBetween(this.#home, s.picking, id);
+      if (way === null) return void (this.#$("banner").firstElementChild.textContent = `Nothing links ${this.#home.byId.get(s.picking).title} to ${this.#home.byId.get(id).title}. Pick another`);
+      Object.assign(s, { picking: null, way, selected: this.#small ? null : s.selected });
+      return this.#update(true);
     }
-    const main = this.#list ? this.#listing() : this.#drawing(refit);
-    p.body.replaceChildren(main, ...(this.#selected === undefined ? [] : [this.#panel()]));
+    if (id === s.selected || (s.way && id === null)) return;
+    if (!back) s.trail = id && s.selected ? [...s.trail, s.selected] : [];
+    s.selected = id;
+    if (this.#small) s.open = false;
+    const hidden = id !== null && !this.#seen.nodes.some((n) => n.id === id);
+    this.#update(hidden || s.way !== null);
+    if (id === null || s.view !== "home") return;
+    // Bring it in sight when it was chosen from a list, or when a panel covers it.
+    const x = this.#space?.at(id)?.x, under = x > this.clientWidth - 390 || x < this.#room().left + 20;
+    if (fly || hidden || under || this.#small) setTimeout(() => this.#space?.goTo(id), hidden ? 500 : 0);
   }
 
-  // -------------------------------------------------------------- list
-
-  #row(item, sub, open) {
-    return el("li", {}, el("button", { class: "row", style: `--c:${colorOf(item)}`, onclick: open }, icon(iconOf(item)), el("div", {}, el("b", {}, item.title), el("small", {}, sub))));
+  #focus(id) {
+    const s = this.#state;
+    Object.assign(s, { view: "one", focus: id, way: null, trail: s.selected && s.selected !== id ? [...s.trail, s.selected] : s.trail, selected: this.#small ? null : id });
+    // The filters and the details together leave too little room for the cards on a laptop.
+    if (this.clientWidth < 1300) s.open = false;
+    this.#update(true);
+    this.#refit();
   }
 
-  #listing() {
-    const all = listOf(this.#graph, { within: this.#within, words: this.#words });
-    const rows = all.slice(0, LONGEST_LIST).map((i) => {
-      const place = placeOf(this.#graph, i);
-      const n = i.links.length;
-      const sub = [kindOf(i), place === kindOf(i) ? "" : place, i.proposed ? "proposed" : "", n > 0 ? `${n} ${n === 1 ? "link" : "links"}` : ""].filter(Boolean).join(" · ");
-      return this.#row(i, sub, () => this.#go(i.standsIn ?? i.id));
-    });
-    const rest = all.length - rows.length;
-    return el("div", { class: "list" }, all.length === 0 ? el("p", { role: "status" }, "Nothing found.") : el("ul", {}, ...rows), rest > 0 && el("p", {}, `${rest} more. Search to find them.`));
+  #acts = {
+    retry: () => this.#load(),
+    filters: () => {
+      const s = this.#state;
+      s.open = !s.open;
+      if (this.#small) s.selected = null;
+      this.#update();
+      if (!this.#small) this.#refit();
+    },
+    reset: () => this.#filter(START),
+    close: () => this.#select(null),
+    back: () => {
+      const id = this.#state.trail.pop();
+      if (this.#state.view === "one" && !this.#state.way) this.#state.focus = id;
+      this.#select(id, { back: true, fly: true });
+    },
+    page: () => {
+      // A page of Home Assistant opens in place, as its own links do.
+      history.pushState(null, "", this.#home.byId.get(this.#state.selected).link.href);
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+    },
+    cards: () => this.#focus(this.#state.selected),
+    inspace: () => {
+      this.#state.view = "home";
+      this.#update();
+      setTimeout(() => this.#space?.goTo(this.#state.selected), 100);
+    },
+    pick: () => {
+      Object.assign(this.#state, { picking: this.#state.selected, way: null, view: "home" });
+      this.#update(true);
+    },
+    waycards: () => {
+      Object.assign(this.#state, { view: "one", selected: null });
+      this.#update(true);
+    },
+    done: () => {
+      Object.assign(this.#state, { picking: null, way: null });
+      this.#update(true);
+    },
+    turn: () => {
+      this.#turning = this.#space?.turn() ?? false;
+      this.#drawTools();
+    },
+    in: () => this.#drawing?.zoom(0.75),
+    out: () => this.#drawing?.zoom(1.33),
+    fit: () => this.#drawing?.fit(),
+  };
+
+  #filter(filter) {
+    this.#state.filter = filter;
+    this.#update(true);
   }
 
-  // -------------------------------------------------------------- details
-
-  #panel() {
-    const item = this.#graph.items.get(this.#selected);
-    const place = item.kind === "room" ? "" : placeOf(this.#graph, item);
-    const admin = this.#hass.user?.is_admin === true;
-    const { link } = item;
-    const open =
-      link === undefined || (link.page !== undefined && !admin)
-        ? undefined
-        : link.page === undefined
-          ? el("a", { class: "button primary", href: link.href, target: "_blank", rel: "noopener noreferrer" }, "Open", icon("mdi:open-in-new"))
-          : el("button", { class: "primary", onclick: () => this.#open(link) }, "Open in Home Assistant");
-    const around = item.id !== this.#focus && item.links.length > 0 && el("button", { onclick: () => this.#go(item.id) }, "Show around this");
-    const rows = item.links.map((l) => {
-      const other = this.#graph.items.get(otherEnd(l, item.id));
-      return this.#row(other, `${l.from === item.id ? l.words : `${l.words} this`}${l.proposed ? " · proposed" : ""}`, () => this.#go(other.id));
-    });
-    return el(
-      "section",
-      { class: "panel", style: `--c:${colorOf(item)}`, "aria-label": item.title },
-      el("header", {}, icon(iconOf(item)), el("h3", {}, item.title), el("button", { class: "icon close", "aria-label": "Close details", onclick: () => this.#select(undefined) }, icon("mdi:close"))),
-      el("p", {}, [kindOf(item), place, item.proposed ? "Proposed, not in effect yet" : ""].filter(Boolean).join(" · ")),
-      item.links.length === 0 && el("p", {}, "Not linked to anything in the Life Hub yet."),
-      link === undefined && item.path !== undefined && el("p", {}, `Kept at ${item.path}`),
-      (open || around) && el("div", { class: "actions" }, open, around),
-      rows.length > 0 && el("h4", {}, "Links"),
-      rows.length > 0 && el("ul", {}, ...rows),
-    );
-  }
-
-  // -------------------------------------------------------------- drawing
-
-  #drawing(refit) {
-    const box = this.#parts.body.getBoundingClientRect();
-    const small = this.#small;
-    // Beside the panel on a wide screen, behind it on a phone.
-    const size = { width: Math.max(280, box.width - (this.#selected !== undefined && !small ? 336 : 0)), height: Math.max(240, box.height) };
-    // A thing opens with its details, so on a phone its drawing is made for the part above them.
-    const above = small && this.#graph.items.get(this.#focus).links.length > 0 ? size.height * 0.55 : size.height;
-    const scene = sceneOf(this.#graph, this.#focus, { width: box.width, height: above });
-    this.#scene = scene;
-    if (refit) {
-      const room = this.#selected !== undefined && small ? { width: size.width, height: size.height * 0.55 } : size;
-      this.#view = fit(scene, room);
+  #setView(key, value) {
+    const s = this.#state;
+    if (key === "view") {
+      if (value === "one" && s.selected && this.#home.byId.get(s.selected).links.length > 0) s.focus = s.selected;
+      s.picking = null;
+      if (value !== "one") s.way = null;
+      if (this.#small) s.selected = null;
+      if (this.#space !== undefined) this.#say("");
     }
-
-    const on = (l) => l.from === this.#selected || l.to === this.#selected;
-    const picked = this.#selected !== undefined && scene.links.some(on);
-    const near = new Set([this.#selected, ...scene.links.filter(on).flatMap((l) => [l.from, l.to])]);
-    const lines = svg("svg", { "aria-hidden": "true" });
-    const line = (from, to, name) => {
-      const [a, b] = [scene.places.get(from), scene.places.get(to)];
-      lines.append(svg("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: name }));
-    };
-    for (const s of scene.spokes) line(s.from, s.to, `${scene.places.get(s.to).item.loose ? "loose" : ""} ${picked ? "dim" : ""}`);
-    for (const l of scene.links) line(l.from, l.to, `link ${l.proposed ? "proposed" : ""} ${picked ? (on(l) ? "on" : "dim") : ""}`);
-
-    const pills = [...scene.places.values()].map((p) => this.#pill(p, picked && !near.has(p.item.id)));
-    // A phone has no room for them; there the details name each relation.
-    const words = (small ? [] : scene.links.filter(on)).map((l) => {
-      const [a, b] = [scene.places.get(l.from), scene.places.get(l.to)];
-      return el("div", { class: "words", style: `left:${(a.x + b.x) / 2}px;top:${(a.y + b.y) / 2}px` }, l.words);
-    });
-    const world = el("div", { class: "world" }, lines, ...pills, ...words);
-    const move = () => {
-      world.style.transform = `translate(${this.#view.x}px, ${this.#view.y}px) scale(${this.#view.zoom})`;
-    };
-    move();
-
-    const zoom = (by, x = size.width / 2, y = size.height / 2) => {
-      const next = Math.min(2.5, Math.max(0.25, this.#view.zoom * by));
-      const real = next / this.#view.zoom;
-      this.#view = { zoom: next, x: x - (x - this.#view.x) * real, y: y - (y - this.#view.y) * real };
-      move();
-    };
-    const middle = this.#graph.items.get(scene.focus);
-    const note = this.#graph.truncated
-      ? "The graph is larger than the Life Hub sends at once. The best-linked items are shown."
-      : middle.loose && middle.kind !== "you"
-        ? middle.children.length === 0
-          ? "No devices here."
-          : "By room, as in Home Assistant. These are not links in the Life Hub."
-        : "";
-    const space = el(
-      "div",
-      { class: "space" },
-      world,
-      note !== "" && el("div", { class: "note" }, note),
-      el(
-        "div",
-        { class: "zoom" },
-        el("button", { class: "icon", "aria-label": "Zoom in", onclick: () => zoom(1.25) }, icon("mdi:plus")),
-        el("button", { class: "icon", "aria-label": "Zoom out", onclick: () => zoom(0.8) }, icon("mdi:minus")),
-        el("button", { class: "icon fit", "aria-label": "Show everything", onclick: () => this.#draw() }, icon("mdi:fit-to-screen-outline")),
-      ),
-    );
-    this.#gestures(space, zoom, move);
-    return space;
+    if (this.#turning && (key === "view" || value === "flat")) this.#turning = this.#space.turn();
+    s[key] = value;
+    this.#update(key === "view");
+    if (key === "view") this.#refit();
   }
 
-  #pill({ item, x, y, w, h }, dim) {
-    const hub = item.kind === "hub" || item.kind === "room";
-    const names = ["pill", item.kind === "you" && "you", hub && "hub", item.kind === "more" && "more", item.proposed && "proposed", item.id === this.#selected && "selected", dim && "dim"].filter(Boolean).join(" ");
-    const act = () => {
-      if (this.#dragged) return;
-      if (item.kind === "more") {
-        this.#list = true;
-        const { kind } = this.#graph.items.get(item.of);
-        if (kind === "you" || kind === "hub" || kind === "room") {
-          this.#within = kind === "you" ? undefined : item.of;
-          this.#draw();
-        } else {
-          // What a thing links to is listed in its details.
-          this.#leaveList();
-          this.#select(item.of);
-        }
-      } else if (item.kind === "room" && item.id === this.#focus) this.#select(item.id);
-      else if (hub) this.#go(item.id);
-      else if (item.kind === "you") this.#select(undefined);
-      else this.#select(item.id);
-    };
-    const mark = hub ? icon(iconOf(item)) : ["you", "more"].includes(item.kind) ? undefined : el("i", { class: `dot ${item.kind === "source" || item.kind === "note" ? "file" : ""}` });
-    return el(
-      "button",
-      { class: names, style: `--c:${colorOf(item)};left:${x - w / 2}px;top:${y - h / 2}px;width:${w}px;height:${h}px`, title: item.title, "aria-label": hub ? `${item.title}, ${item.count} items` : item.title, onclick: act },
-      mark,
-      el("span", {}, item.title),
-      hub && el("span", { class: "count" }, String(item.count)),
-    );
+  #take(id) {
+    this.#$("search").value = "";
+    this.#drawHits();
+    const { view, picking } = this.#state;
+    if (view === "one" && picking === null && this.#home.byId.get(id).links.length > 0) this.#focus(id);
+    else this.#select(id, { fly: true });
   }
 
-  /** One finger or the mouse moves the drawing, two fingers or the wheel zoom it. */
-  #gestures(space, zoom, move) {
-    const fingers = this.#fingers;
-    fingers.clear();
-    let travelled = 0;
-    const at = (e) => {
-      const r = space.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
-    };
-    const spread = ([a, b]) => ({ d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-    space.addEventListener("pointerdown", (e) => {
-      if (fingers.size === 0) {
-        travelled = 0;
-        this.#dragged = false;
+  #drawHits() {
+    const words = this.#$("search").value, box = this.#$("hits"), hits = find(this.#home, words);
+    box.hidden = words.trim() === "";
+    box.innerHTML = hits.length === 0 ? "<li><small>Nothing found</small></li>" : hits.slice(0, MOST_HITS).map((n, i) => `<li aria-selected="${i === this.#hit}"><button data-hit="${esc(n.id)}">${esc(n.title)}<small>${esc([n.label, this.#roomOf(n)].filter(Boolean).join(", "))}</small></button></li>`).join("") + (hits.length > MOST_HITS ? `<li><small>${hits.length - MOST_HITS} more. Type more to narrow it down.</small></li>` : "");
+  }
+
+  #listen(all) {
+    all.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (b === null) return;
+      const d = b.dataset, f = this.#state.filter;
+      if (d.do === "retry") this.#acts.retry();
+      else if (this.#home === undefined) return;
+      else if (d.do) this.#acts[d.do]();
+      else if (d.v) this.#setView(b.parentElement.id, d.v);
+      else if (d.quick) {
+        Object.assign(this.#state, { way: null, selected: null });
+        this.#filter(quickFilters(this.#home)[d.quick].filter);
+      } else if (d.pick) this.#filter({ ...f, [d.pick]: f[d.pick].includes(d.id) ? f[d.pick].filter((x) => x !== d.id) : [...f[d.pick], d.id] });
+      else if (d.all) this.#filter({ ...f, [d.all]: [] });
+      else if (d.flip) this.#filter({ ...f, [d.flip]: !f[d.flip] });
+      else if (d.hit) this.#take(d.hit);
+      else if (d.item) this.#select(d.item);
+      else if (d.go) {
+        if (this.#state.view === "one" && !this.#state.way && !this.#small) this.#focus(d.go);
+        else this.#select(d.go, { fly: true });
       }
-      fingers.set(e.pointerId, at(e));
     });
-    space.addEventListener("pointermove", (e) => {
-      const was = fingers.get(e.pointerId);
-      if (was === undefined) return;
-      const before = fingers.size === 2 ? spread([...fingers.values()]) : undefined;
-      const now = at(e);
-      fingers.set(e.pointerId, now);
-      travelled += Math.hypot(now.x - was.x, now.y - was.y);
-      if (travelled < 8) return;
-      // Only a real drag takes the pointer, so that a tap still reaches its button.
-      if (!this.#dragged) space.setPointerCapture(e.pointerId);
-      this.#dragged = true;
-      const after = before && spread([...fingers.values()]);
-      const [dx, dy] = after ? [after.x - before.x, after.y - before.y] : [now.x - was.x, now.y - was.y];
-      this.#view = { ...this.#view, x: this.#view.x + dx, y: this.#view.y + dy };
-      if (after && before.d > 0) zoom(after.d / before.d, after.x, after.y);
-      else move();
+    const search = this.#$("search");
+    search.addEventListener("input", () => {
+      this.#hit = 0;
+      if (this.#home !== undefined) this.#drawHits();
     });
-    const lift = (e) => fingers.delete(e.pointerId);
-    space.addEventListener("pointerup", lift);
-    space.addEventListener("pointercancel", lift);
-    space.addEventListener("pointerleave", (e) => !space.hasPointerCapture(e.pointerId) && lift(e));
-    space.addEventListener(
-      "wheel",
-      (e) => {
+    all.addEventListener("keydown", (e) => {
+      if (this.#home === undefined) return;
+      if (e.target !== search) {
+        if (e.key === "Escape") this.#state.picking !== null || this.#state.way ? this.#acts.done() : this.#select(null);
+        return;
+      }
+      // Home Assistant has shortcuts of its own on single letters.
+      e.stopPropagation();
+      const hits = find(this.#home, search.value).slice(0, MOST_HITS), step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (e.key === "Enter" && hits[this.#hit]) this.#take(hits[this.#hit].id);
+      else if (e.key === "Escape") search.value = "";
+      else if (step && hits.length > 0) {
         e.preventDefault();
-        const { x, y } = at(e);
-        zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.004), x, y);
-      },
-      { passive: false },
-    );
+        this.#hit = (this.#hit + step + hits.length) % hits.length;
+      } else return;
+      this.#drawHits();
+    });
   }
 }
 

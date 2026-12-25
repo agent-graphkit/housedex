@@ -94,7 +94,7 @@ class LifeHubReader:
 def _version() -> str:
     """Changes with the card's files, so that a browser never keeps an old card."""
     digest = hashlib.sha256()
-    for file in sorted(FRONTEND.glob("*.js")):
+    for file in sorted(f for f in FRONTEND.rglob("*") if f.suffix in (".js", ".css")):
         digest.update(file.read_bytes())
     return digest.hexdigest()[:12]
 
@@ -103,6 +103,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Serve the card and answer its one command."""
     settings = config[DOMAIN]
     hass.data[DOMAIN] = LifeHubReader(async_get_clientsession(hass), settings[CONF_URL], settings[CONF_TOKEN])
+    if not await hass.async_add_executor_job((FRONTEND / "lib" / "force.js").is_file):
+        _LOGGER.warning("The drawing libraries are missing, so the graph shows as a list. Build them first: see the README")
     base = f"/lifehub_static/{await hass.async_add_executor_job(_version)}"
     await hass.http.async_register_static_paths([StaticPathConfig(base, str(FRONTEND), True)])
     add_extra_js_url(hass, f"{base}/card.js")
