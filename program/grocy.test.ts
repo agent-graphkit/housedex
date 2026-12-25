@@ -57,7 +57,7 @@ describe("Grocy without a mapping", () => {
   // covers: AC-086.2, AC-086.4
   it("AC-086.2, AC-086.4 becomes sources with a title and a link, no proposal, and nothing else of Grocy", async () => {
     const { grocy, person, agent } = await home();
-    expect(await run(person)).toMatchObject({ status: "ok", added: 8, proposed: [], unmapped_items: { recipe: 2, product: 3, location: 1, store: 1, equipment: 1 } });
+    expect(await run(person)).toMatchObject({ status: "ok", added: 8, proposed: [], unmapped_items: { recipe: 2, product: 2, brand: 1, location: 1, store: 1, equipment: 1 } });
     expect(await waiting(person)).toEqual([]);
     const { rows } = await agent("graph.cypher", { query: "MATCH (n) WHERE n.kind = 'source' AND n.source_kind = 'grocy' RETURN n.title AS title, n.locator AS link" });
     expect(Object.fromEntries(rows.map((r: { title: string; link: string }) => [r.title, r.link]))).toEqual({
@@ -65,7 +65,7 @@ describe("Grocy without a mapping", () => {
       "Vegetable stock": `${grocy.url}/recipes?recipe=2`,
       Tomatoes: `${grocy.url}/product/1`,
       Carrots: `${grocy.url}/product/2`,
-      Vegetables: `${grocy.url}/product/3`,
+      "Novaro tomatoes": `${grocy.url}/product/3`,
       Fridge: `${grocy.url}/location/1`,
       "Corner Shop": `${grocy.url}/shoppinglocation/1`,
       Dishwasher: `${grocy.url}/equipment/1`,
@@ -78,13 +78,13 @@ describe("Grocy without a mapping", () => {
 });
 
 describe("Grocy with the example mapping", () => {
-  // covers: AC-086.5
-  it("AC-086.5 proposes recipes, products and places as one batch, and answers what a product is used in once a person accepted it", async () => {
+  // covers: AC-086.5, AC-086.10
+  it("AC-086.5, AC-086.10 proposes recipes, products and places as one batch, and answers what a product is used in once a person accepted it", async () => {
     const { grocy, person, agent } = await home(EXAMPLE);
-    expect(await run(person)).toMatchObject({ status: "ok", added: 8, notes: [], unmapped_items: { store: 1, equipment: 1 }, unmapped_links: { store: 1, parent_product: 1 } });
+    expect(await run(person)).toMatchObject({ status: "ok", added: 8, notes: [], unmapped_items: { brand: 1, store: 1, equipment: 1 }, unmapped_links: { store: 1 } });
     const proposed = await waiting(person);
-    // Six things with a source each, three ingredients (one is a recipe) and three products in the fridge.
-    expect(proposed).toHaveLength(6 + 6 + 3 + 3);
+    // Five things with a source each, three ingredients (one is a recipe) and two products in the fridge. No brand.
+    expect(proposed).toHaveLength(5 + 5 + 3 + 2);
 
     const { skipped = [] } = await decide(person, "confirm", proposed.map((i) => i.id));
     expect(skipped).toEqual([]);
@@ -108,10 +108,10 @@ describe("Grocy with the example mapping", () => {
     expect(await waiting(person)).toEqual([]);
     expect(await run(person)).toMatchObject({ added: 0, updated: 0, proposed: [] });
 
-    // Carrots stay rejected, and so does what names them.
+    // Carrots stay rejected, and so does what names them. The stock now uses a brand of the tomatoes, so the tomatoes.
     grocy.rename("product:2", "Winter carrots");
-    grocy.lists.recipes_pos!.push({ id: 9, recipe_id: 1, product_id: 2 }, { id: 10, recipe_id: 1, product_id: 3 });
-    expect(await run(person)).toMatchObject({ updated: 2 });
+    grocy.lists.recipes_pos!.push({ id: 9, recipe_id: 1, product_id: 2 }, { id: 10, recipe_id: 2, product_id: 3 });
+    expect(await run(person)).toMatchObject({ updated: 3 });
     expect((await waiting(person)).map((i) => i.kind)).toHaveLength(1);
   });
 

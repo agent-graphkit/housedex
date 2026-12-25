@@ -141,7 +141,7 @@ The Life Hub can list the recipes, products, locations, stores and equipment of 
        mapping:                            # what it proposes to add; without this it only lists
          items:
            recipe: { type: Recipe }
-           product: { type: Product }
+           product: { type: Product }      # not the brands under a parent product
            location: { type: Place }
          links:
            ingredient: { relation: USES_INGREDIENT }
@@ -151,7 +151,7 @@ The Life Hub can list the recipes, products, locations, stores and equipment of 
 
 5. The restart runs it. After that it runs at each start and with `docker exec lifehub lifehub ingest run`.
 
-What it proposes waits until you [decide](#decide-what-agents-propose). Stores and equipment stay links only, because a device can already be in your graph.
+What it proposes waits until you [decide](#decide-what-agents-propose). Stores and equipment stay links only, because a device can already be in your graph. So do brands: a product with a parent product in Grocy, such as "Alpro oat milk" under "Oat milk", is listed with its link, and a recipe that uses it uses the parent.
 
 ## Connect Firefly III
 

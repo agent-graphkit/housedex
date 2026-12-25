@@ -26,7 +26,7 @@ context:
 #     mapping:                          # what it proposes to add; without this it only lists
 #       items:
 #         recipe: { type: Recipe }
-#         product: { type: Product }
+#         product: { type: Product }     # a brand under a parent product stays a link: recipes use the parent
 #         location: { type: Place }
 #       links:
 #         ingredient: { relation: USES_INGREDIENT }
