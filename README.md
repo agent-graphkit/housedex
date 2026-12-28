@@ -1,20 +1,18 @@
 # Life Hub
 
-A household's own knowledge graph, on the same platform as CAI: what the household owns, where it is, which papers belong to it and what handles it. It holds names and links. The content stays in the other apps.
+A household's own knowledge graph, on the same platform as CAI: what the household owns, where it is, which papers belong to it and what handles it. It holds names and links. The content stays in the other apps. What it is and what it leaves out: [its profile](../../blueprint/apps/lifehub.md).
 
 You ask an agent "when does my dishwasher warranty end?", the graph says which paper to read, and the agent reads it.
 
-> **Status:** a scaffold. It can list what is in Home Assistant ([how to connect it](container/README.md#connect-home-assistant)), in Grocy ([how](container/README.md#connect-grocy)), in Notion ([how](container/README.md#connect-notion)), in Firefly III ([how](container/README.md#connect-firefly-iii)) and in Google Drive ([how](container/README.md#connect-google-drive)). Its graph shows in a Home Assistant dashboard ([how to set it up](home-assistant/README.md)). There is no published image yet.
+> **Status:** early. It can list what is in Home Assistant ([how to connect it](container/README.md#connect-home-assistant)), in Grocy ([how](container/README.md#connect-grocy)), in Notion ([how](container/README.md#connect-notion)), in Firefly III ([how](container/README.md#connect-firefly-iii)) and in Google Drive ([how](container/README.md#connect-google-drive)). Its graph shows in a Home Assistant dashboard ([how to set it up](home-assistant/README.md)). There is no published image yet.
 
 | Folder | What |
 | --- | --- |
-| `blueprint/` | The product documents, starting with the [product core](blueprint/00-product-core.md) |
 | `model-pack/` | The starting model: domains, types and relations. The first start copies it into your workspace, and from then on it is yours |
 | `program/` | What `lifehub` and `lifehub-mcp` run: the platform with the Life Hub's choices |
 | `container/` | The container image, and [how to run it](container/README.md) |
 | `home-assistant/` | The component and card that show the graph in a [Home Assistant dashboard](home-assistant/README.md) |
 | `fixtures/` | A fictional household for tests |
-| `docs/` | The original design documents |
 
 ## Try it from a checkout
 
