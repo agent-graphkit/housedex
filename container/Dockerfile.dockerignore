@@ -4,12 +4,12 @@
 !package-lock.json
 !packages
 !tools/package
-!apps/lifehub/container
-!apps/lifehub/model-pack
-!apps/lifehub/program
+!apps/housedex/container
+!apps/housedex/model-pack
+!apps/housedex/program
 **/node_modules
 **/.state
 **/*.test.ts
 # The tokens of compose.yaml must never reach a build.
-**/lifehub_token
+**/housedex_token
 **/home_assistant_token

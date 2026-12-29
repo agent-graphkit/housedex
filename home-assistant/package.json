@@ -1,7 +1,7 @@
 {
-  "name": "@lifehub/home-assistant-card",
+  "name": "@housedex/home-assistant-card",
   "private": true,
-  "description": "The drawing libraries of the Life Hub's graph card, bundled for Home Assistant (FEAT-085)",
+  "description": "The drawing libraries of Housedex's graph card, bundled for Home Assistant (FEAT-085)",
   "type": "module",
   "scripts": {
     "build": "node build.ts"

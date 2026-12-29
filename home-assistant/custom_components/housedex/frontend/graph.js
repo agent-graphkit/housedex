@@ -59,7 +59,7 @@ const other = (home, link, id) => home.byId.get(link.from === id ? link.to : lin
 export { other };
 
 /**
- * The Life Hub's answer as a household: things with their links, their rooms and what they are drawn as.
+ * Housedex's answer as a household: things with their links, their rooms and what they are drawn as.
  * `registry` is Home Assistant's own `{ areas, devices }`: it says which room a device is in.
  */
 export function buildHome({ nodes, edges, domains, types = [], relations = [], truncated }, registry = {}) {

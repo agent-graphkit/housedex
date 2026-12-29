@@ -1,6 +1,6 @@
-"""The Life Hub's graph in Home Assistant (FEAT-084), and the changes a person makes there (FEAT-091).
+"""Housedex's graph in Home Assistant (FEAT-084), and the changes a person makes there (FEAT-091).
 
-Home Assistant calls the Life Hub, and the browser calls Home Assistant. So the Life Hub's token stays on the
+Home Assistant calls Housedex, and the browser calls Home Assistant. So Housedex's token stays on the
 server. The token can do everything a person can, which is why this component passes on a short, fixed list of
 changes, and only for an administrator who signed in: never for a long-lived access token, which is what programs
 and agents use. For the same reason it has no services, entities or events.
@@ -31,7 +31,7 @@ from homeassistant.helpers.typing import ConfigType
 
 _LOGGER = logging.getLogger(__name__)
 
-DOMAIN = "lifehub"
+DOMAIN = "housedex"
 FRONTEND = Path(__file__).parent / "frontend"
 TIMEOUT = aiohttp.ClientTimeout(total=15)
 
@@ -56,7 +56,7 @@ CONFIG_SCHEMA = vol.Schema(
 )
 
 
-class LifeHubError(Exception):
+class HousedexError(Exception):
     """A problem that the card explains to the user."""
 
     def __init__(self, code: str, message: str) -> None:
@@ -64,8 +64,8 @@ class LifeHubError(Exception):
         self.code = code
 
 
-class LifeHub:
-    """The calls to the Life Hub that the graph view needs, and no others."""
+class Housedex:
+    """The calls to Housedex that the graph view needs, and no others."""
 
     def __init__(self, session: aiohttp.ClientSession, url: str, token: str) -> None:
         self._session = session
@@ -78,17 +78,17 @@ class LifeHub:
                 method, f"{self._url}{path}", json=body, headers=self._headers, timeout=TIMEOUT, allow_redirects=False
             ) as response:
                 if response.status in (401, 403):
-                    raise LifeHubError("refused", "The Life Hub refused Home Assistant's token or address.")
+                    raise HousedexError("refused", "Housedex refused Home Assistant's token or address.")
                 if 400 <= response.status < 500:
-                    # The Life Hub's own reason, such as a link that the model does not allow.
+                    # Housedex's own reason, such as a link that the model does not allow.
                     reason = (await response.json()).get("error", {}).get("message", "")
-                    raise LifeHubError("refused_change", f"The Life Hub did not accept this. {reason}".strip())
+                    raise HousedexError("refused_change", f"Housedex did not accept this. {reason}".strip())
                 if response.status != 200:
-                    raise LifeHubError("failed", f"The Life Hub answered with an error ({response.status}).")
+                    raise HousedexError("failed", f"Housedex answered with an error ({response.status}).")
                 return await response.json()
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
-            _LOGGER.warning("The Life Hub did not answer: %s", type(err).__name__)
-            raise LifeHubError("unreachable", "Home Assistant cannot reach the Life Hub.") from err
+            _LOGGER.warning("Housedex did not answer: %s", type(err).__name__)
+            raise HousedexError("unreachable", "Home Assistant cannot reach Housedex.") from err
 
     async def graph(self) -> dict[str, Any]:
         """Everything in effect or proposed, with the names of the domains."""
@@ -121,7 +121,7 @@ class LifeHub:
         try:
             if edges := [{"type": relation, "to": to} for relation, to in wanted if to]:
                 await self._set_edges(thing, edges)
-        except LifeHubError:
+        except HousedexError:
             await self._retire(thing)
             raise
         return {"id": thing}
@@ -142,7 +142,7 @@ class LifeHub:
         return {}
 
     async def remove(self, msg: dict[str, Any]) -> dict[str, Any]:
-        """Take a thing out of the graph, with its links. The Life Hub keeps it as history."""
+        """Take a thing out of the graph, with its links. Housedex keeps it as history."""
         await self._retire(msg["thing"])
         return {}
 
@@ -156,20 +156,20 @@ class LifeHub:
         answer = await self._call("PUT", f"/nodes/{quote(start, safe='')}/edges", {"edges": edges})
         for result in answer["results"]:
             if result["outcome"] == "refused":
-                raise LifeHubError("refused_change", f"The Life Hub did not accept this link. {result.get('reason', '')}".strip())
+                raise HousedexError("refused_change", f"Housedex did not accept this link. {result.get('reason', '')}".strip())
 
     async def _retire(self, thing: str) -> None:
         await self._call("POST", f"/nodes/{quote(thing, safe='')}/retire", {"status": "archived"})
 
     async def _change(self, kind: str, target: str, values: dict[str, Any]) -> None:
-        """The Life Hub changes what is there through a proposal, which the person who asked accepts at once."""
+        """Housedex changes what is there through a proposal, which the person who asked accepts at once."""
         proposal = await self._call("POST", "/proposals", {"target": target, "values": values})
         if not proposal.get("id") or proposal.get("outcome") == "refused":
-            raise LifeHubError("refused_change", f"The Life Hub did not accept this. {proposal.get('reason', '')}".strip())
+            raise HousedexError("refused_change", f"Housedex did not accept this. {proposal.get('reason', '')}".strip())
         item = quote(f"{kind}:{proposal['id']}", safe="")
         try:
             await self._call("POST", f"/review/{item}/decide", {"decision": "confirm"})
-        except LifeHubError:
+        except HousedexError:
             await self._call("POST", f"/review/{item}/decide", {"decision": "reject"})
             raise
 
@@ -185,10 +185,10 @@ def _version() -> str:
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Serve the card and answer its commands."""
     settings = config[DOMAIN]
-    hass.data[DOMAIN] = LifeHub(async_get_clientsession(hass), settings[CONF_URL], settings[CONF_TOKEN])
+    hass.data[DOMAIN] = Housedex(async_get_clientsession(hass), settings[CONF_URL], settings[CONF_TOKEN])
     if not await hass.async_add_executor_job((FRONTEND / "lib" / "force.js").is_file):
         _LOGGER.warning("The drawing libraries are missing, so the graph shows as a list. Build them first: see the README")
-    base = f"/lifehub_static/{await hass.async_add_executor_job(_version)}"
+    base = f"/housedex_static/{await hass.async_add_executor_job(_version)}"
     await hass.http.async_register_static_paths([StaticPathConfig(base, str(FRONTEND), True)])
     add_extra_js_url(hass, f"{base}/card.js")
     websocket_api.async_register_command(hass, websocket_graph)
@@ -198,7 +198,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 @callback
-@websocket_api.websocket_command({vol.Required("type"): "lifehub/graph"})
+@websocket_api.websocket_command({vol.Required("type"): "housedex/graph"})
 @websocket_api.async_response
 async def websocket_graph(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
@@ -206,11 +206,11 @@ async def websocket_graph(
     """Send the graph to a signed-in user."""
     try:
         connection.send_result(msg["id"], await hass.data[DOMAIN].graph())
-    except LifeHubError as err:
+    except HousedexError as err:
         connection.send_error(msg["id"], err.code, str(err))
 
 
-type Act = Callable[[LifeHub, dict[str, Any]], Awaitable[dict[str, Any]]]
+type Act = Callable[[Housedex, dict[str, Any]], Awaitable[dict[str, Any]]]
 
 # What an administrator can do from the card.
 PERSON_COMMANDS: tuple[tuple[str, dict[Any, Any], Act], ...] = (
@@ -218,16 +218,16 @@ PERSON_COMMANDS: tuple[tuple[str, dict[Any, Any], Act], ...] = (
     (
         "add",
         {vol.Required("thing_type"): NAME, vol.Required("title"): NAME, vol.Optional("source"): ID, vol.Optional("place"): ID},
-        LifeHub.add,
+        Housedex.add,
     ),
-    ("link", {vol.Required("from"): ID, vol.Required("relation"): ID, vol.Required("to"): ID}, LifeHub.link),
-    ("unlink", {vol.Required("link"): ID}, LifeHub.unlink),
-    ("rename", {vol.Required("thing"): ID, vol.Required("title"): NAME}, LifeHub.rename),
-    ("remove", {vol.Required("thing"): ID}, LifeHub.remove),
+    ("link", {vol.Required("from"): ID, vol.Required("relation"): ID, vol.Required("to"): ID}, Housedex.link),
+    ("unlink", {vol.Required("link"): ID}, Housedex.unlink),
+    ("rename", {vol.Required("thing"): ID, vol.Required("title"): NAME}, Housedex.rename),
+    ("remove", {vol.Required("thing"): ID}, Housedex.remove),
     (
         "decide",
         {vol.Required("accept"): bool, vol.Required("ids"): vol.All([QUEUE_ID], vol.Length(min=1, max=2000))},
-        LifeHub.decide,
+        Housedex.decide,
     ),
 )
 
@@ -251,7 +251,7 @@ def _person_command(name: str, fields: dict[Any, Any], act: Act) -> websocket_ap
             return
         try:
             connection.send_result(msg["id"], await act(hass.data[DOMAIN], msg))
-        except LifeHubError as err:
+        except HousedexError as err:
             connection.send_error(msg["id"], err.code, str(err))
 
     return command

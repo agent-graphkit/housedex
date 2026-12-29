@@ -1,5 +1,5 @@
-# The settings of your Life Hub. Every setting that is not here has its default.
-name: Life Hub
+# The settings of your Housedex. Every setting that is not here has its default.
+name: Housedex
 
 # Search by meaning is off. Search by name and by words works without it.
 embedding:
@@ -9,13 +9,13 @@ embedding:
 context:
   gate: warn
 
-# The apps that the Life Hub reads. Each one is off until you set it up here.
+# The apps that Housedex reads. Each one is off until you set it up here.
 # connectors:
 #   # The names of areas, devices and automations in Home Assistant, with a link to each.
 #   home-assistant:
 #     url: http://homeassistant.local:8123
 #     secret: home_assistant_token      # the name of the secret file with the access token
-#   # The names of the files and folders that you share with the Life Hub in Google Drive, with a link to each.
+#   # The names of the files and folders that you share with Housedex in Google Drive, with a link to each.
 #   google-drive:
 #     owners: [you@example.com]         # only what these Google accounts share
 #     secret: google_drive_key          # the name of the secret file with the key

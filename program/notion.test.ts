@@ -1,4 +1,4 @@
-// Notion in the Life Hub (FEAT-089): the fictional household next to a fictional Notion. The connector itself is
+// Notion in Housedex (FEAT-089): the fictional household next to a fictional Notion. The connector itself is
 // tested in packages/connectors/notion.
 import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,7 +14,7 @@ import { openStore, type Store } from "@graphkit/core/store";
 import { itemsOf, runConnectors } from "@graphkit/ingest";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHousehold } from "../fixtures/household.ts";
-import { lifeHub } from "./app.ts";
+import { housedex } from "./app.ts";
 
 const { BREAD, INSURANCE, SOUP } = FictionalNotion.ids;
 
@@ -27,7 +27,7 @@ afterEach(async () => {
 async function home(mapping = "") {
   const notion = await new FictionalNotion().start();
   cleanups.push(() => notion.stop());
-  const root = mkdtempSync(join(tmpdir(), "lifehub-notion-"));
+  const root = mkdtempSync(join(tmpdir(), "housedex-notion-"));
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   const dir = join(root, "workspace");
   await createHousehold(dir);
@@ -59,9 +59,9 @@ const everything = async (store: Store) => ({
 });
 const itemsIn = async (store: Store) => (await store.graph.findNodes({ kind: "source" })).filter((n) => n.props.source_kind === "notion");
 
-describe("Notion in the Life Hub", () => {
+describe("Notion in Housedex", () => {
   it("is part of the program", () => {
-    expect(lifeHub().connectors.map((create) => create().id)).toContain("notion");
+    expect(housedex().connectors.map((create) => create().id)).toContain("notion");
   });
 
   // covers: AC-089.2, AC-089.3

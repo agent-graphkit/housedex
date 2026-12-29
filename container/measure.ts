@@ -1,13 +1,13 @@
-// Measures the container image on small hardware (FEAT-082): `node apps/lifehub/container/measure.ts [image]`.
+// Measures the container image on small hardware (FEAT-082): `node apps/housedex/container/measure.ts [image]`.
 // It prints the times of a first and a later start and the idle memory, with the fictional household as the graph.
-// The results are in apps/lifehub/container/README.md.
+// The results are in apps/housedex/container/README.md.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { arch, cpus, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHousehold } from "../fixtures/household.ts";
 
-const IMAGE = process.argv[2] ?? "lifehub";
+const IMAGE = process.argv[2] ?? "housedex";
 const ROUNDS = 5;
 const IDLE_SECONDS = 20;
 /** The reference machine. The health check is off, because its own process would count as memory. */
@@ -17,15 +17,15 @@ const docker = (...args: string[]): string => execFileSync("docker", args, { enc
 const sleep = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 const median = (list: number[]): number => list.sort((a, b) => a - b)[Math.floor(list.length / 2)]!;
 
-/** Milliseconds from the start of the container's process until caid says that it serves. */
+/** Milliseconds from the start of the container's process until graphkitd says that it serves. */
 async function startTime(container: string): Promise<number> {
   const started = Date.parse(docker("inspect", "--format", "{{.State.StartedAt}}", container));
   for (let i = 0; i < 600; i++) {
-    const line = docker("logs", "--timestamps", container).split("\n").filter((l) => l.includes("caid serves") && Date.parse(l.split(" ")[0]!) >= started).pop();
+    const line = docker("logs", "--timestamps", container).split("\n").filter((l) => l.includes("graphkitd serves") && Date.parse(l.split(" ")[0]!) >= started).pop();
     if (line) return Date.parse(line.split(" ")[0]!) - started;
     await sleep(50);
   }
-  throw new Error("caid did not start.");
+  throw new Error("graphkitd did not start.");
 }
 
 /** The memory in use as `docker stats` shows it, without the file cache that can be dropped, in MiB. */
@@ -36,8 +36,8 @@ function memory(container: string): number {
   return Math.round(Number(amount) * (unit === "GiB" ? 1024 : 1));
 }
 
-const dir = mkdtempSync(join(tmpdir(), "lifehub-measure-"));
-const name = `lifehub-measure-${process.pid}`;
+const dir = mkdtempSync(join(tmpdir(), "housedex-measure-"));
+const name = `housedex-measure-${process.pid}`;
 try {
   const first: number[] = [];
   for (let i = 0; i < ROUNDS; i++) {
@@ -58,7 +58,7 @@ try {
   }
   await sleep(IDLE_SECONDS * 1000);
   const idle = memory(name);
-  const ask = `import { readFileSync } from "node:fs"; const { port, token } = JSON.parse(readFileSync("/data/.state/caid.json", "utf8"));
+  const ask = `import { readFileSync } from "node:fs"; const { port, token } = JSON.parse(readFileSync("/data/.state/graphkitd.json", "utf8"));
     for (let i = 0; i < 100; i++) await (await fetch("http://127.0.0.1:" + port + "/context", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ task: "when does my dishwasher warranty end?" }) })).text();`;
   docker("exec", name, "node", "--input-type=module", "--eval", ask);
   await sleep(IDLE_SECONDS * 1000);

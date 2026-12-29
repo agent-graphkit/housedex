@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
 // Plain JavaScript that Home Assistant serves as it is, so it has no types.
-const frontend = async (name: string): Promise<any> => import(new URL(`custom_components/lifehub/frontend/${name}`, import.meta.url).href);
+const frontend = async (name: string): Promise<any> => import(new URL(`custom_components/housedex/frontend/${name}`, import.meta.url).href);
 const { buildHome } = await frontend("graph.js");
 const { canBeIn, linkable, nameFrom, roomsFor, together, twin, typeFor, waiting, waysToLink } = await frontend("edit.js");
 

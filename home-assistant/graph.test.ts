@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-const COMPONENT = join(import.meta.dirname, "custom_components", "lifehub");
+const COMPONENT = join(import.meta.dirname, "custom_components", "housedex");
 // Plain JavaScript that Home Assistant serves as it is, so it has no types.
-const { around, buildHome, choices, find, groupsOf, linkOf, MOST_CARDS, mostLinked, NO_ROOM, NOT_LINKED, quickFilters, relation, START, visible, wayBetween, wordsOf }: any = await import(new URL("custom_components/lifehub/frontend/graph.js", import.meta.url).href);
+const { around, buildHome, choices, find, groupsOf, linkOf, MOST_CARDS, mostLinked, NO_ROOM, NOT_LINKED, quickFilters, relation, START, visible, wayBetween, wordsOf }: any = await import(new URL("custom_components/housedex/frontend/graph.js", import.meta.url).href);
 
 const PACK = join(import.meta.dirname, "..", "model-pack", "model");
 const yaml = (path: string): any => parse(readFileSync(path, "utf8"));

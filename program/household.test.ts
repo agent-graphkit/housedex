@@ -1,13 +1,13 @@
-// The dishwasher, end to end (FEAT-082): caid serves the fictional household as the Life Hub does, and an agent and
+// The dishwasher, end to end (FEAT-082): graphkitd serves the fictional household as Housedex does, and an agent and
 // a person call it.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CaidClient, operation } from "@graphkit/core/api";
-import { startCaid } from "@graphkit/core/caid";
+import { GraphkitdClient, operation } from "@graphkit/core/api";
+import { startGraphkitd } from "@graphkit/core/graphkitd";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHousehold } from "../fixtures/household.ts";
-import { lifeHub } from "./app.ts";
+import { housedex } from "./app.ts";
 
 const QUESTION = "when does my dishwasher warranty end?";
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -17,18 +17,18 @@ afterEach(async () => {
 
 type Call = (id: string, args?: Record<string, unknown>) => Promise<{ status: number; body: any }>;
 
-/** The household served by caid, and calls to it as the agent and as the person. */
+/** The household served by graphkitd, and calls to it as the agent and as the person. */
 async function household(gate: "warn" | "require" = "warn"): Promise<{ dir: string; agent: Call; person: Call }> {
-  const dir = mkdtempSync(join(tmpdir(), "lifehub-household-"));
+  const dir = mkdtempSync(join(tmpdir(), "housedex-household-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   await createHousehold(dir);
   const settings = join(dir, "workspace.yaml");
   writeFileSync(settings, readFileSync(settings, "utf8").replace("gate: warn", `gate: ${gate}`));
-  const { app, ingestion } = lifeHub();
-  const caid = await startCaid(dir, { port: 0, app, ingestion, dailyBackups: false, dailyPriority: false, store: { bufferPoolBytes: 64 * 1024 * 1024 } });
-  cleanups.push(() => caid.stop());
+  const { app, ingestion } = housedex();
+  const graphkitd = await startGraphkitd(dir, { port: 0, app, ingestion, dailyBackups: false, dailyPriority: false, store: { bufferPoolBytes: 64 * 1024 * 1024 } });
+  cleanups.push(() => graphkitd.stop());
   const as = (options: { actor?: "agent"; profile?: string }): Call => {
-    const client = new CaidClient({ workspace: dir, ...options });
+    const client = new GraphkitdClient({ workspace: dir, ...options });
     return (id, args) => client.call(operation(id), args);
   };
   return { dir, agent: as({ actor: "agent", profile: "general" }), person: as({}) };

@@ -1,11 +1,11 @@
-// Home Assistant in the Life Hub (FEAT-083): the fictional household next to a fictional Home Assistant. The
+// Home Assistant in Housedex (FEAT-083): the fictional household next to a fictional Home Assistant. The
 // connector itself is tested in packages/connectors/home-assistant.
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FictionalHomeAssistant } from "@graphkit/connector-home-assistant/testing";
-import { CaidClient, type ConnectorReport, operation } from "@graphkit/core/api";
-import { startCaid } from "@graphkit/core/caid";
+import { GraphkitdClient, type ConnectorReport, operation } from "@graphkit/core/api";
+import { startGraphkitd } from "@graphkit/core/graphkitd";
 import { readWorkspaceDoc } from "@graphkit/core/config";
 import { DEFAULT_GRAPH_SETTINGS } from "@graphkit/core/graph";
 import { loadModel } from "@graphkit/core/model/load";
@@ -14,12 +14,12 @@ import { openStore, type Store, type StoredNode } from "@graphkit/core/store";
 import { itemsOf, runConnectors } from "@graphkit/ingest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHousehold } from "../fixtures/household.ts";
-import { lifeHub } from "./app.ts";
+import { housedex } from "./app.ts";
 import { fromEnvironment } from "./environment.ts";
 
 const DISHWASHER = "device:4f1d0c7be2a94c0f8b6a1f0d5c3e7a21";
 const TABLET = "device:c2a85e90d7134b6f9e4c7d1a0b8f3652";
-// The Life Hub's default. With 64 MB, a context can fill the memory while it searches.
+// Housedex's default. With 64 MB, a context can fill the memory while it searches.
 const STORE = { bufferPoolBytes: 256 * 1024 * 1024 };
 
 const cleanups: (() => Promise<unknown> | void)[] = [];
@@ -37,7 +37,7 @@ interface Home {
 async function home(mapping = ""): Promise<Home> {
   const ha = await new FictionalHomeAssistant().start();
   cleanups.push(() => ha.stop());
-  const root = mkdtempSync(join(tmpdir(), "lifehub-home-assistant-"));
+  const root = mkdtempSync(join(tmpdir(), "housedex-home-assistant-"));
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   const [dir, secrets] = [join(root, "workspace"), join(root, "secrets")];
   await createHousehold(dir);
@@ -47,9 +47,9 @@ async function home(mapping = ""): Promise<Home> {
   return { dir, ha, secrets };
 }
 
-const optionsOf = ({ secrets }: Home) => fromEnvironment({ LIFEHUB_SECRETS_DIR: secrets });
+const optionsOf = ({ secrets }: Home) => fromEnvironment({ HOUSEDEX_SECRETS_DIR: secrets });
 
-/** The household's graph, and runs of the Life Hub's connectors on it. */
+/** The household's graph, and runs of Housedex's connectors on it. */
 async function graph(h: Home): Promise<{ store: Store; run(full?: boolean): Promise<ConnectorReport> }> {
   const model = loadModel(h.dir);
   const store = await openStore(h.dir, model, STORE);
@@ -57,7 +57,7 @@ async function graph(h: Home): Promise<{ store: Store; run(full?: boolean): Prom
   const options = optionsOf(h);
   const run = async (full = false) => {
     const core = new IngestRuns({ store, model, settings: DEFAULT_GRAPH_SETTINGS }).open({ by: { actor: "user" }, mode: "direct" });
-    const reports = await runConnectors({ connectors: lifeHub(options).connectors, secret: options.secret!, workspaceDir: h.dir, workspace: readWorkspaceDoc(h.dir), model, openItems: itemsOf(core), full, sleep: async () => undefined });
+    const reports = await runConnectors({ connectors: housedex(options).connectors, secret: options.secret!, workspaceDir: h.dir, workspace: readWorkspaceDoc(h.dir), model, openItems: itemsOf(core), full, sleep: async () => undefined });
     expect(reports).toHaveLength(1);
     return reports[0]!;
   };
@@ -165,18 +165,18 @@ describe("the graph after a run", () => {
   });
 });
 
-describe("in the Life Hub", () => {
+describe("in Housedex", () => {
   async function serve(h: Home) {
-    const { app, ingestion } = lifeHub(optionsOf(h));
-    const caid = await startCaid(h.dir, { port: 0, app, ingestion, dailyBackups: false, dailyPriority: false, ingestOnStart: false, store: STORE });
+    const { app, ingestion } = housedex(optionsOf(h));
+    const graphkitd = await startGraphkitd(h.dir, { port: 0, app, ingestion, dailyBackups: false, dailyPriority: false, ingestOnStart: false, store: STORE });
     let stopped = false;
     const stop = async () => {
-      if (!stopped) await caid.stop();
+      if (!stopped) await graphkitd.stop();
       stopped = true;
     };
     cleanups.push(stop);
     const as = (options: { actor?: "agent"; profile?: string }) => {
-      const client = new CaidClient({ workspace: h.dir, ...options });
+      const client = new GraphkitdClient({ workspace: h.dir, ...options });
       return async (id: string, args: Record<string, unknown> = {}): Promise<any> => (await client.call(operation(id), args)).body;
     };
     return { person: as({}), agent: as({ actor: "agent", profile: "general" }), stop };

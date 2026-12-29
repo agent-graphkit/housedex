@@ -7,5 +7,5 @@ import { setEngineAssetRoot, setEngineCliEntry } from "@graphkit/core/assets";
 export function useImageFiles(entryUrl: string): void {
   const root = join(dirname(fileURLToPath(entryUrl)), "..");
   setEngineAssetRoot(root);
-  setEngineCliEntry(join(root, "dist", "lifehub.js"));
+  setEngineCliEntry(join(root, "dist", "housedex.js"));
 }

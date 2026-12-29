@@ -1,4 +1,4 @@
-// The Life Hub's app definition (FEAT-082): what it chooses about the platform.
+// Housedex's app definition (FEAT-082): what it chooses about the platform.
 import { type Program, type ProgramOptions, programOf } from "@graphkit/cli/program";
 import { fireflyConnector } from "@graphkit/connector-firefly-iii";
 import { googleDriveConnector } from "@graphkit/connector-google-drive";
@@ -8,10 +8,10 @@ import { notionConnector } from "@graphkit/connector-notion";
 import type { AppDefinition } from "@graphkit/core/app";
 
 export const APP: AppDefinition = {
-  name: "Life Hub",
-  command: "lifehub",
+  name: "Housedex",
+  command: "housedex",
   description: "the household's own knowledge graph: what it owns, where that is, which papers belong to it and what handles it. It holds names and links, and the content stays in the other apps",
-  // An agent proposes, and only a person confirms or rejects (blueprint/apps/lifehub.md).
+  // An agent proposes, and only a person confirms or rejects (blueprint/apps/housedex.md).
   levels: { "review.decide": "blocked" },
   // Possible, but blocked until the user allows a connector's writes (FEAT-079).
   externalWrites: true,
@@ -19,5 +19,5 @@ export const APP: AppDefinition = {
   guardedQueries: { profiles: ["general"] },
 };
 
-/** The Life Hub's program. A new connector is added here. Its default content policy is `none`: the graph holds pointers only. */
-export const lifeHub = (options: Omit<ProgramOptions, "vaultOptional"> = {}): Program => programOf(APP, [fireflyConnector, googleDriveConnector, grocyConnector, homeAssistantConnector, notionConnector], { ...options, vaultOptional: true });
+/** Housedex's program. A new connector is added here. Its default content policy is `none`: the graph holds pointers only. */
+export const housedex = (options: Omit<ProgramOptions, "vaultOptional"> = {}): Program => programOf(APP, [fireflyConnector, googleDriveConnector, grocyConnector, homeAssistantConnector, notionConnector], { ...options, vaultOptional: true });
