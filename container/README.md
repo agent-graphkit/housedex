@@ -1,15 +1,14 @@
 # The Life Hub in a container
 
-The image holds everything the Life Hub needs, so it starts without internet. It is not published yet; you build it yourself, on 64-bit Intel/AMD or 64-bit ARM.
+The image holds everything the Life Hub needs, so it starts without internet. Each Life Hub release publishes it as `ghcr.io/agent-graphkit/lifehub`, for 64-bit Intel/AMD and 64-bit ARM. `latest` is the newest release, and a version such as `0.4.0` stays the same.
 
 ## Run it
 
-From the repository root:
-
 ```sh
-docker build --file apps/lifehub/container/Dockerfile --tag lifehub .
-docker run --detach --name lifehub --restart unless-stopped --volume lifehub_data:/data lifehub
+docker run --detach --name lifehub --restart unless-stopped --volume lifehub_data:/data ghcr.io/agent-graphkit/lifehub
 ```
+
+To build it yourself, run `docker build --file apps/lifehub/container/Dockerfile --tag lifehub .` in the repository root, and use `lifehub` as the name of the image below.
 
 The first start creates a workspace from the starting model on the volume. A later start, or a newer image, does not change your model or your settings.
 
@@ -86,11 +85,11 @@ Everything is on the volume at `/data`: the model and settings, the graph (`.sta
 ```sh
 docker exec lifehub lifehub backup                                    # a backup now
 docker stop lifehub                                                   # a restore needs it stopped
-docker run --rm --volume lifehub_data:/data lifehub lifehub restore   # the latest backup, or name one
+docker run --rm --volume lifehub_data:/data ghcr.io/agent-graphkit/lifehub lifehub restore   # the latest backup, or name one
 docker start lifehub
 ```
 
-- **Update:** build the new image, remove the container and run it again with the same volume.
+- **Update:** run `docker pull ghcr.io/agent-graphkit/lifehub`, remove the container and run it again with the same volume.
 - **One container per volume.** A second one on the same volume does not start.
 - **A folder instead of a volume** works when user 1000 can write to it.
 
@@ -103,7 +102,7 @@ The Life Hub can list the areas, devices and automations of Home Assistant, each
 
    ```sh
    docker run --detach --name lifehub --restart unless-stopped --volume lifehub_data:/data \
-     --volume "$PWD/home_assistant_token:/run/secrets/home_assistant_token:ro" lifehub
+     --volume "$PWD/home_assistant_token:/run/secrets/home_assistant_token:ro" ghcr.io/agent-graphkit/lifehub
    ```
 
 3. Add this to `workspace.yaml` on the volume:
@@ -265,4 +264,4 @@ The machine was a cloud server with an Intel Xeon at 2.30 GHz. The graph was the
 LIFEHUB_IMAGE=lifehub npx vitest run apps/lifehub/container
 ```
 
-CI builds the image and runs these tests on both processor types. It publishes nothing.
+CI builds the image and runs these tests on both processor types. A tag `lifehub-v<version>` does the same and then publishes it.

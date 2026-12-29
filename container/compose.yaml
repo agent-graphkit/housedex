@@ -3,10 +3,11 @@
 # Then: docker compose up --detach
 services:
   lifehub:
-    image: lifehub
-    build:
-      context: ../../..
-      dockerfile: apps/lifehub/container/Dockerfile
+    image: ghcr.io/agent-graphkit/lifehub
+    # To build it from a checkout instead:
+    # build:
+    #   context: ../../..
+    #   dockerfile: apps/lifehub/container/Dockerfile
     container_name: lifehub
     restart: unless-stopped
     environment:
