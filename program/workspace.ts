@@ -1,7 +1,7 @@
 // The first start on an empty data folder (FEAT-082): a workspace from the model pack. After that the files are the user's.
 import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { engineAsset } from "@agent-graphkit/core/assets";
+import { engineAsset } from "agent-graphkit/core/assets";
 
 export const MODEL_PACK = "model-pack";
 

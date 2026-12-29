@@ -1,6 +1,6 @@
-// Measures the container image on small hardware (FEAT-082): `node apps/housedex/container/measure.ts [image]`.
+// Measures the container image on small hardware (FEAT-082): `node container/measure.ts [image]`.
 // It prints the times of a first and a later start and the idle memory, with the fictional household as the graph.
-// The results are in apps/housedex/container/README.md.
+// The results are in container/README.md.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { arch, cpus, tmpdir } from "node:os";

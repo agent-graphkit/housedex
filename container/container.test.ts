@@ -1,5 +1,5 @@
 // The container image (FEAT-082). These tests need Docker and a built image, so they run only when HOUSEDEX_IMAGE
-// names one: `HOUSEDEX_IMAGE=housedex npx vitest run apps/housedex/container`. CI does so on both processor types.
+// names one: `HOUSEDEX_IMAGE=housedex npx vitest run container`. CI does so on both processor types.
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

@@ -3,9 +3,9 @@
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FictionalFirefly } from "@agent-graphkit/connector-firefly-iii/testing";
-import { GraphkitdClient, operation } from "@agent-graphkit/core/api";
-import { startGraphkitd } from "@agent-graphkit/core/graphkitd";
+import { FictionalFirefly } from "agent-graphkit/connector-firefly-iii/testing";
+import { GraphkitdClient, operation } from "agent-graphkit/core/api";
+import { startGraphkitd } from "agent-graphkit/core/graphkitd";
 import { afterEach, expect, it } from "vitest";
 import { createHousehold } from "../fixtures/household.ts";
 import { housedex } from "./app.ts";

@@ -6,8 +6,8 @@ services:
     image: ghcr.io/agent-graphkit/housedex
     # To build it from a checkout instead:
     # build:
-    #   context: ../../..
-    #   dockerfile: apps/housedex/container/Dockerfile
+    #   context: ..
+    #   dockerfile: container/Dockerfile
     container_name: housedex
     restart: unless-stopped
     environment:

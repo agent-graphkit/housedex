@@ -1,0 +1,28 @@
+{
+  "name": "housedex",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Housedex, a household's own knowledge graph on the GraphKit platform: its container image and its Home Assistant integration.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "housedex": "node program/cli.ts",
+    "housedex-mcp": "node program/mcp.ts",
+    "card:build": "npm --prefix home-assistant run build"
+  },
+  "dependencies": {
+    "agent-graphkit": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "rolldown": "~1.6.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}

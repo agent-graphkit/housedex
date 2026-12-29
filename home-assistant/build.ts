@@ -1,4 +1,4 @@
-// Bundles the drawing libraries into custom_components/housedex/frontend/lib/ (FEAT-085). The card's own code is not
+// Bundles the drawing libraries into ../custom_components/housedex/frontend/lib/ (FEAT-085). The card's own code is not
 // built: Home Assistant serves it as it is. Run it with `npm ci` and `npm run build` in this folder.
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -6,7 +6,7 @@ import { gzipSync } from "node:zlib";
 import { rolldown } from "rolldown";
 
 const here = import.meta.dirname;
-const out = join(here, "custom_components", "housedex", "frontend", "lib");
+const out = join(here, "..", "custom_components", "housedex", "frontend", "lib");
 
 /** What the card uses of each library. */
 const BUNDLES: Record<string, string> = {

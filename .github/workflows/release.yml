@@ -1,0 +1,151 @@
+# Housedex release: a tag `v<version>` publishes Housedex's two parts at that one version.
+# - Container image: ghcr.io/agent-graphkit/housedex, for 64-bit Intel/AMD and ARM, tagged `<version>` and `latest`
+# - GitHub release: housedex.zip, the Home Assistant integration with its drawing libraries and the version stamped.
+#   HACS installs it from here (hacs.json).
+# The repository keeps version 0.0.0; the version comes from the tag only. CI must already be green on the tagged
+# commit. The tag may also come from GitHub's "Draft a new release" page: the last job then adds the file to that
+# release. The image starts private; the package's settings on GitHub make it public, once and for good.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/agent-graphkit/housedex
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Version from the tag
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Tag $GITHUB_REF_NAME is not v<major>.<minor>.<patch>." >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  # Builds and tests the image on each processor type. Holds no publishing token.
+  image:
+    name: image (${{ matrix.arch }})
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, os: ubuntu-latest }
+          - { arch: arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: >
+          docker build --file container/Dockerfile
+          --label "org.opencontainers.image.version=${{ needs.version.outputs.version }}"
+          --label "org.opencontainers.image.revision=$GITHUB_SHA"
+          --tag "$IMAGE:${{ needs.version.outputs.version }}-${{ matrix.arch }}" .
+      - name: Test
+        run: npx vitest run container --reporter=verbose
+        env:
+          HOUSEDEX_IMAGE: ${{ env.IMAGE }}:${{ needs.version.outputs.version }}-${{ matrix.arch }}
+      - name: Save
+        run: docker save "$IMAGE:${{ needs.version.outputs.version }}-${{ matrix.arch }}" | gzip > "housedex-${{ matrix.arch }}.tar.gz"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image-${{ matrix.arch }}
+          path: housedex-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+  integration:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: home-assistant
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: home-assistant/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      # The zip holds the content of custom_components/housedex, which is what HACS unpacks there.
+      - name: Stamp the version and zip
+        run: |
+          cd ../custom_components/housedex
+          jq --arg version "${{ needs.version.outputs.version }}" '.version = $version' manifest.json > "$RUNNER_TEMP/manifest.json"
+          mv "$RUNNER_TEMP/manifest.json" manifest.json
+          test -s frontend/lib/force.js && test -s frontend/lib/flow.js
+          zip --recurse-paths "$RUNNER_TEMP/housedex.zip" .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: integration
+          path: ${{ runner.temp }}/housedex.zip
+          if-no-files-found: error
+
+  # The only job that can write packages. It pushes what the image job built and tested, and builds nothing.
+  publish:
+    needs: [version, image, integration]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: image-*
+          merge-multiple: true
+      - name: Push the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for arch in amd64 arm64; do
+            docker load --input "housedex-$arch.tar.gz"
+            docker push "$IMAGE:$VERSION-$arch"
+          done
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+
+  # HACS reads this repository's releases and installs housedex.zip from the newest (hacs.json).
+  github-release:
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: integration
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" housedex.zip --clobber
+          else
+            previous="$(gh release list --limit 1 --json tagName --jq '.[0].tagName // empty')"
+            gh release create "$GITHUB_REF_NAME" housedex.zip --title "Housedex ${{ needs.version.outputs.version }}" \
+              --generate-notes --latest ${previous:+--notes-start-tag "$previous"}
+          fi
+

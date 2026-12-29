@@ -1,9 +1,9 @@
-// Writes the fictional household into a new workspace: `node apps/housedex/fixtures/household.ts <folder>`.
+// Writes the fictional household into a new workspace: `node fixtures/household.ts <folder>`.
 // The end-to-end tests, the container test and the check with a real agent all start from it.
 import { cpSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { loadModel } from "@agent-graphkit/core/model/load";
-import { openStore } from "@agent-graphkit/core/store";
+import { loadModel } from "agent-graphkit/core/model/load";
+import { openStore } from "agent-graphkit/core/store";
 import { parse } from "yaml";
 import "../program/assets.ts";
 import { createWorkspace } from "../program/workspace.ts";
@@ -41,7 +41,7 @@ export async function createHousehold(dir: string): Promise<{ nodes: number; edg
 if (import.meta.main ?? false) {
   const dir = process.argv[2];
   if (dir === undefined) {
-    console.error("Usage: node apps/housedex/fixtures/household.ts <new folder>");
+    console.error("Usage: node fixtures/household.ts <new folder>");
     process.exitCode = 2;
   } else {
     const { nodes, edges } = await createHousehold(resolve(dir));

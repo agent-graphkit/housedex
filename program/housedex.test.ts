@@ -2,7 +2,7 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadModel } from "@agent-graphkit/core/model/load";
+import { loadModel } from "agent-graphkit/core/model/load";
 import { afterEach, describe, expect, it } from "vitest";
 import "./assets.ts";
 import { APP, housedex } from "./app.ts";

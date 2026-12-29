@@ -1,6 +1,6 @@
 # Housedex in Home Assistant
 
-A **Graph** tab for a Home Assistant dashboard, on a computer or a phone. It shows what Housedex knows and how it is linked. A Home Assistant administrator can also add and link things there, and accept or reject suggestions ([FEAT-084](../../../blueprint/features/FEAT-084-housedex-graph-in-home-assistant.md), [FEAT-085](../../../blueprint/features/FEAT-085-home-graph-explorer.md), [FEAT-091](../../../blueprint/features/FEAT-091-change-and-approve-in-home-assistant.md)).
+A **Graph** tab for a Home Assistant dashboard, on a computer or a phone. It shows what Housedex knows and how it is linked. A Home Assistant administrator can also add and link things there, and accept or reject suggestions ([FEAT-084](https://github.com/agent-graphkit/graphkit/blob/main/blueprint/features/FEAT-084-housedex-graph-in-home-assistant.md), [FEAT-085](https://github.com/agent-graphkit/graphkit/blob/main/blueprint/features/FEAT-085-home-graph-explorer.md), [FEAT-091](https://github.com/agent-graphkit/graphkit/blob/main/blueprint/features/FEAT-091-change-and-approve-in-home-assistant.md)).
 
 Home Assistant's server asks Housedex, and your browser asks Home Assistant. Housedex's token stays on the server. Everyone who can sign in to Home Assistant can see the graph.
 
@@ -9,9 +9,9 @@ Home Assistant's server asks Housedex, and your browser asks Home Assistant. Hou
 You need Home Assistant 2026.12 or later and access to its configuration folder.
 
 1. **Let Home Assistant reach Housedex.** Give Housedex a token and the name `housedex`, and put both containers on one private network: [Let another container call it](../container/README.md#let-another-container-call-it). Do not publish the port.
-2. **Copy the component.** Unpack `housedex.zip` from the newest Housedex [release](https://github.com/agent-graphkit/graphkit/releases) into `custom_components/housedex` in your Home Assistant configuration folder.
+2. **Copy the component.** Unpack `housedex.zip` from the newest Housedex [release](https://github.com/agent-graphkit/housedex/releases) into `custom_components/housedex` in your Home Assistant configuration folder.
 
-   From a checkout, build the drawing libraries first: run `npm ci && npm run build` in this folder, with Node.js 22.18 or later. Then copy `custom_components/housedex`.
+   From a checkout, build the drawing libraries first: run `npm ci && npm run build` in this folder, with Node.js 22.18 or later. Then copy `custom_components/housedex` from the repository root.
 3. **Add the token** to `secrets.yaml`, as `housedex_token: <the token>`, and this to `configuration.yaml`:
 
    ```yaml
@@ -70,7 +70,7 @@ The card is plain JavaScript that Home Assistant serves as it is. Only the libra
 
 | File in `frontend/` | What |
 | --- | --- |
-| `graph.js` | Decides what shows: rooms, filters, groups, ways. Has the tests (`npx vitest run apps/housedex/home-assistant`) |
+| `graph.js` | Decides what shows: rooms, filters, groups, ways. Has the tests (`npx vitest run home-assistant`) |
 | `space.js` | The whole home, with 3d-force-graph |
 | `cards.js` | One thing, with React Flow and ELK.js |
 | `edit.js` | Decides what can be added and linked, and says what waits. Has tests too |

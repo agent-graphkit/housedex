@@ -1,15 +1,15 @@
-// Puts the files of the container image in one folder: `node apps/housedex/container/build.ts <folder>`. The
+// Puts the files of the container image in one folder: `node container/build.ts <folder>`. The
 // Dockerfile's build stage runs it. The folder holds everything but Node, for the processor that runs this.
 import { cpSync, globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { loadModel } from "@agent-graphkit/core/model/load";
-import { openStore } from "@agent-graphkit/core/store";
-import { bundle } from "../../../tools/package/bundle.ts";
+import { loadModel } from "agent-graphkit/core/model/load";
+import { openStore } from "agent-graphkit/core/store";
+import { bundle } from "../tools/bundle.ts";
 
 const DATABASE = "@ladybugdb/core";
 const HERE = import.meta.dirname;
-const ROOT = join(HERE, "..", "..", "..");
+const ROOT = join(HERE, "..");
 const PACK = join(HERE, "..", "model-pack");
 
 /** The first open of a database downloads its extensions. The image holds them, so that no container has to. */
@@ -29,13 +29,14 @@ async function databaseExtensions(target: string): Promise<void> {
 }
 
 const out = resolve(process.argv[2] ?? "");
-if (process.argv[2] === undefined) throw new Error("Usage: node apps/housedex/container/build.ts <new folder>");
+if (process.argv[2] === undefined) throw new Error("Usage: node container/build.ts <new folder>");
 mkdirSync(out);
 const entries = ["housedex", "housedex-mcp", "healthcheck"];
 await bundle(Object.fromEntries(entries.map((name) => [name, join(HERE, `${name}.ts`)])), join(out, "dist"), [DATABASE]);
 writeFileSync(join(out, "package.json"), `${JSON.stringify({ name: "housedex", private: true, type: "module" }, null, 2)}\n`);
 cpSync(PACK, join(out, "model-pack"), { recursive: true });
-cpSync(join(ROOT, "packages", "agent-kit", "methods"), join(out, "methods"), { recursive: true });
+// The agent guide comes with the platform package.
+cpSync(join(ROOT, "node_modules", "agent-graphkit", "agent-kit", "methods"), join(out, "methods"), { recursive: true });
 cpSync(join(ROOT, "node_modules", DATABASE), join(out, "node_modules", DATABASE), { recursive: true });
 await databaseExtensions(join(out, "extensions"));
 console.log(`Built ${out}`);

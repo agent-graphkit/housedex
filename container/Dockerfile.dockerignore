@@ -2,11 +2,10 @@
 *
 !package.json
 !package-lock.json
-!packages
-!tools/package
-!apps/housedex/container
-!apps/housedex/model-pack
-!apps/housedex/program
+!tools/bundle.ts
+!container
+!model-pack
+!program
 **/node_modules
 **/.state
 **/*.test.ts

@@ -1,5 +1,5 @@
 // The container's health check: graphkitd answers on loopback. Exit code 0 is healthy.
-import { GraphkitdClient, findWorkspace, operation } from "@agent-graphkit/core/api";
+import { GraphkitdClient, findWorkspace, operation } from "agent-graphkit/core/api";
 
 try {
   const { status } = await new GraphkitdClient({ workspace: findWorkspace()! }).call(operation("workspace.get"));

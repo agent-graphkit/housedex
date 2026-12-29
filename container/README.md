@@ -8,7 +8,7 @@ The image holds everything Housedex needs, so it starts without internet. Each H
 docker run --detach --name housedex --restart unless-stopped --volume housedex_data:/data ghcr.io/agent-graphkit/housedex
 ```
 
-To build it yourself, run `docker build --file apps/housedex/container/Dockerfile --tag housedex .` in the repository root, and use `housedex` as the name of the image below.
+To build it yourself, run `docker build --file container/Dockerfile --tag housedex .` in the repository root, and use `housedex` as the name of the image below.
 
 The first start creates a workspace from the starting model on the volume. A later start, or a newer image, does not change your model or your settings.
 
@@ -117,7 +117,7 @@ Housedex can list the areas, devices and automations of Home Assistant, each wit
 
 4. Run it: `docker exec housedex housedex ingest run`. After that it runs each time the container starts and each time you give this command. There is no schedule yet.
 
-Each item becomes a source, and nothing enters the review queue. Link one to a thing in your graph, such as the dishwasher, and `get_context` shows its page. With a [mapping](../../../blueprint/features/FEAT-077-connector-interface.md#mapping-syntax) Housedex also proposes entities, for example a place for each area.
+Each item becomes a source, and nothing enters the review queue. Link one to a thing in your graph, such as the dishwasher, and `get_context` shows its page. With a [mapping](https://github.com/agent-graphkit/graphkit/blob/main/blueprint/features/FEAT-077-connector-interface.md#mapping-syntax) Housedex also proposes entities, for example a place for each area.
 
 When an item is missing in two runs in a row, its source is marked as gone. Nothing is deleted. An automation that you wrote in YAML without an `id` is not listed.
 
@@ -218,7 +218,7 @@ Housedex can list the Notion pages, databases and rows that you share with it, e
 
 5. Run it: `docker exec housedex housedex ingest run`.
 
-Each item becomes a source, and nothing enters the review queue. To have entities proposed, add a [mapping](../../../blueprint/features/FEAT-077-connector-interface.md#mapping-syntax). A row goes by the title of its database, and a relation by its name in Notion:
+Each item becomes a source, and nothing enters the review queue. To have entities proposed, add a [mapping](https://github.com/agent-graphkit/graphkit/blob/main/blueprint/features/FEAT-077-connector-interface.md#mapping-syntax). A row goes by the title of its database, and a relation by its name in Notion:
 
 ```yaml
     notion:
@@ -247,7 +247,7 @@ Housedex can read a folder with Markdown files, for example an export from Notio
 
 ## Measured
 
-`node apps/housedex/container/measure.ts` measures an image, with the container limited to 2 processor cores and 2 GB of memory.
+`node container/measure.ts` measures an image, with the container limited to 2 processor cores and 2 GB of memory.
 
 | | Target | Measured on December 24, 2026 |
 | --- | --- | --- |
@@ -261,7 +261,7 @@ The machine was a cloud server with an Intel Xeon at 2.30 GHz. The graph was the
 ## Test the image
 
 ```sh
-HOUSEDEX_IMAGE=housedex npx vitest run apps/housedex/container
+HOUSEDEX_IMAGE=housedex npx vitest run container
 ```
 
 CI builds the image and runs these tests on both processor types. A tag `housedex-v<version>` does the same and then publishes it.

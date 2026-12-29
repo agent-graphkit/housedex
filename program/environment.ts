@@ -2,8 +2,8 @@
 // whether other containers can call graphkitd, and where the secret files are.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ProgramOptions } from "@agent-graphkit/cli/program";
-import { ConnectorError } from "@agent-graphkit/connector-sdk";
+import type { ProgramOptions } from "agent-graphkit/cli/program";
+import { ConnectorError } from "agent-graphkit/connector-sdk";
 
 const DEFAULT_MEMORY_MB = 256;
 /** The database does not start reliably with less. */

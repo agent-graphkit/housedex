@@ -2,8 +2,8 @@
 // The `housedex` entry point: the platform's commands with Housedex's app definition. `housedex serve` starts
 // graphkitd, and creates the workspace first when the folder is empty.
 import "./assets.ts";
-import { parseArgs, run } from "@agent-graphkit/cli/commands";
-import { findWorkspace } from "@agent-graphkit/core/api";
+import { parseArgs, run } from "agent-graphkit/cli/commands";
+import { findWorkspace } from "agent-graphkit/core/api";
 import { housedex } from "./app.ts";
 import { fromEnvironment } from "./environment.ts";
 import { createWorkspace } from "./workspace.ts";
