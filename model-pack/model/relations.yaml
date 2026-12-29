@@ -1,0 +1,47 @@
+# How things relate. A plain link to a file or a web page needs no relation here: that is a source (HAS_SOURCE).
+- type: STORED_IN
+  from: [Appliance, Item, Product]
+  to: [Place]
+  cardinality: one
+  vocabulary: association
+# What goes into a recipe. A recipe that is part of another one is an ingredient too.
+- type: USES_INGREDIENT
+  from: [Recipe]
+  to: [Product, Recipe]
+  cardinality: many
+  vocabulary: serving
+  inverse: true
+- type: DOCUMENTED_BY
+  from: [Appliance, Item, Product, Recipe, Place, Automation, Skill, Document, Purchase, Person, Project]
+  to: [Document]
+  cardinality: many
+  vocabulary: association
+- type: PURCHASED_VIA
+  from: [Appliance, Item]
+  to: [Purchase]
+  cardinality: one
+  vocabulary: association
+- type: AUTOMATED_BY
+  from: [Appliance, Item, Place]
+  to: [Automation]
+  cardinality: many
+  vocabulary: serving
+  inverse: true
+- type: HANDLED_BY_SKILL
+  from: [Appliance, Item, Product, Recipe, Place, Automation, Skill, Document, Purchase, Person, Project]
+  to: [Skill]
+  cardinality: many
+  vocabulary: serving
+  inverse: true
+  guidance: true
+- type: PART_OF_PROJECT
+  from: [Appliance, Item, Product, Recipe, Place, Automation, Skill, Document, Purchase, Person, Project]
+  to: [Project]
+  cardinality: many
+  vocabulary: aggregation
+# Only when no other relation says it.
+- type: RELATED_TO
+  from: [Appliance, Item, Product, Recipe, Place, Automation, Skill, Document, Purchase, Person, Project]
+  to: [Appliance, Item, Product, Recipe, Place, Automation, Skill, Document, Purchase, Person, Project]
+  cardinality: many
+  vocabulary: association

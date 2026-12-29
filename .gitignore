@@ -1,0 +1,11 @@
+node_modules/
+.state/
+.env
+.env.*
+.DS_Store
+*.tgz
+# The drawing libraries are built (home-assistant/build.ts), and only the release zip holds them.
+custom_components/housedex/frontend/lib/
+# The tokens of the example in container/compose.yaml
+housedex_token
+home_assistant_token

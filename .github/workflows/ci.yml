@@ -1,0 +1,87 @@
+# Housedex's checks: its program and the card's logic on the released platform (agent-graphkit), the card's drawing
+# libraries, and the container image (FEAT-082) built, started and tested on both processor types that it supports.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: &docs
+      - "README.md"
+      - "AGENTS.md"
+      - "CLAUDE.md"
+  pull_request:
+    paths-ignore: *docs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  housedex:
+    name: housedex (node ${{ matrix.node || 'lts' }})
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["", "22.18"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          node-version-file: .nvmrc
+          cache: npm
+      # LadybugDB installs its vector and fts extensions into ~/.lbdb/extension on first open.
+      - name: Cache Ladybug extensions
+        uses: actions/cache@v6
+        with:
+          path: ~/.lbdb/extension
+          key: lbdb-ext-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: lbdb-ext-${{ runner.os }}-
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test -- --reporter=verbose
+
+  # The drawing libraries of the Home Assistant card (FEAT-085). Its logic is tested in the job above.
+  card:
+    name: Home Assistant card
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: home-assistant/package-lock.json
+      - run: npm ci
+        working-directory: home-assistant
+      - run: npm run build
+        working-directory: home-assistant
+
+  container:
+    name: container (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: docker build --file container/Dockerfile --tag housedex .
+      - run: npx vitest run container --reporter=verbose
+        env:
+          HOUSEDEX_IMAGE: housedex
+      # For information: the runner is not the reference machine.
+      - run: node container/measure.ts

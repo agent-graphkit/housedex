@@ -1,0 +1,14 @@
+# Only what the image is built from. The build context is the repository root.
+*
+!package.json
+!package-lock.json
+!tools/bundle.ts
+!container
+!model-pack
+!program
+**/node_modules
+**/.state
+**/*.test.ts
+# The tokens of compose.yaml must never reach a build.
+**/housedex_token
+**/home_assistant_token

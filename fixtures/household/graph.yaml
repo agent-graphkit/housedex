@@ -1,0 +1,41 @@
+# A fictional household. No person, brand, shop or address here exists.
+# The graph names things and points at files. The end date of the warranty is only in the file.
+nodes:
+  - { id: APL-dishwasher, type: Appliance, title: Dishwasher, aliases: [Vaatwasser, Nordvik dishwasher], summary: Nordvik DW60 in the kitchen }
+  - { id: APL-washing-machine, type: Appliance, title: Washing machine, aliases: [Wasmachine], summary: Nordvik WM8 }
+  - { id: APL-fridge, type: Appliance, title: Fridge, aliases: [Koelkast], summary: Polderkoel K200 }
+  - { id: ITM-drill, type: Item, title: Cordless drill, aliases: [Boormachine], summary: Drill with two batteries }
+  - { id: ITM-tent, type: Item, title: Family tent, summary: Tent for four people }
+  - { id: PLC-kitchen, type: Place, title: Kitchen, aliases: [Keuken] }
+  - { id: PLC-utility-room, type: Place, title: Utility room, aliases: [Bijkeuken] }
+  - { id: PLC-shed, type: Place, title: Garden shed, aliases: [Schuur] }
+  - { id: DOC-dishwasher-warranty, type: Document, title: Nordvik DW60 warranty certificate, summary: Warranty of the dishwasher }
+  - { id: DOC-washing-machine-warranty, type: Document, title: Nordvik WM8 warranty certificate, summary: Warranty of the washing machine }
+  - { id: DOC-home-insurance, type: Document, title: Home insurance policy, summary: Policy for the house and its contents }
+  - { id: PUR-dishwasher, type: Purchase, title: Order 20417 at Witgoed Lindeman, summary: The kitchen appliances were bought together }
+  - { id: AUT-dishwasher-off-peak, type: Automation, title: Start at the low tariff, summary: Switches the plug on when power is cheap }
+  - { id: SKL-warranty-lookup, type: Skill, title: Warranty lookup, summary: How to answer a question about a warranty, props: { locator: files/skill-warranty-lookup.md } }
+  - { id: PER-installer, type: Person, title: Joris Wetering, summary: Plumber who installed the kitchen }
+  - { id: PRJ-kitchen, type: Project, title: Kitchen renovation, summary: The new kitchen of 2026 }
+sources:
+  - { id: SRC-dishwasher-warranty, title: Warranty certificate file, source_kind: file, locator: files/dishwasher-warranty.md }
+  - { id: SRC-dishwasher-manual, title: Dishwasher manual, source_kind: file, locator: files/dishwasher-manual.md }
+  - { id: SRC-dishwasher-order, title: Order in the web shop, source_kind: web, locator: "https://witgoed-lindeman.example/orders/20417" }
+edges:
+  - [APL-dishwasher, STORED_IN, PLC-kitchen]
+  - [APL-dishwasher, DOCUMENTED_BY, DOC-dishwasher-warranty]
+  - [APL-dishwasher, PURCHASED_VIA, PUR-dishwasher]
+  - [APL-dishwasher, AUTOMATED_BY, AUT-dishwasher-off-peak]
+  - [APL-dishwasher, HANDLED_BY_SKILL, SKL-warranty-lookup]
+  - [APL-dishwasher, PART_OF_PROJECT, PRJ-kitchen]
+  - [APL-dishwasher, HAS_SOURCE, SRC-dishwasher-manual]
+  - [DOC-dishwasher-warranty, HAS_SOURCE, SRC-dishwasher-warranty]
+  - [PUR-dishwasher, HAS_SOURCE, SRC-dishwasher-order]
+  - [APL-washing-machine, STORED_IN, PLC-utility-room]
+  - [APL-washing-machine, DOCUMENTED_BY, DOC-washing-machine-warranty]
+  - [APL-washing-machine, HANDLED_BY_SKILL, SKL-warranty-lookup]
+  - [APL-fridge, STORED_IN, PLC-kitchen]
+  - [APL-fridge, PURCHASED_VIA, PUR-dishwasher]
+  - [ITM-drill, STORED_IN, PLC-shed]
+  - [ITM-tent, STORED_IN, PLC-shed]
+  - [PRJ-kitchen, RELATED_TO, PER-installer]

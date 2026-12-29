@@ -1,0 +1,43 @@
+# An example. Make the token first, in the folder of this file:
+#   openssl rand -hex 32 > housedex_token
+# Then: docker compose up --detach
+services:
+  housedex:
+    image: ghcr.io/agent-graphkit/housedex
+    # To build it from a checkout instead:
+    # build:
+    #   context: ..
+    #   dockerfile: container/Dockerfile
+    container_name: housedex
+    restart: unless-stopped
+    environment:
+      # The names that other containers may use for this one. Leave it out to keep graphkitd inside the container.
+      HOUSEDEX_HOSTS: housedex
+      HOUSEDEX_DATABASE_MEMORY_MB: "256"
+    secrets:
+      - housedex_token
+      # For Home Assistant (README.md, Connect Home Assistant). Also remove the # at the two other places below.
+      # - home_assistant_token
+    volumes:
+      - housedex_data:/data
+    # Do not add `ports:`. The connection is not encrypted and there are no accounts.
+    networks:
+      - housedex
+      # - home
+    mem_limit: 1g
+
+networks:
+  # No way out to the internet. Attach the containers that may call Housedex.
+  housedex:
+    internal: true
+  # A way to Home Assistant on your local network. It is a way to the internet too.
+  # home:
+
+volumes:
+  housedex_data:
+
+secrets:
+  housedex_token:
+    file: ./housedex_token
+  # home_assistant_token:
+  #   file: ./home_assistant_token

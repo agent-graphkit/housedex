@@ -1,0 +1,41 @@
+# The domains of a household. Housedex copies these files once, into a new workspace. From then on they are yours.
+- id: finance
+  title: Finance
+  description: Purchases, accounts, subscriptions and insurance payments
+  root: vault/finance
+- id: legal-and-admin
+  title: Legal and admin
+  description: Papers with a life of their own, such as warranties, contracts and policies
+  root: vault/legal-and-admin
+- id: inventory
+  title: Inventory
+  description: What the household owns
+  root: vault/inventory
+- id: home
+  title: Home
+  description: The places in and around the house, and what runs there by itself
+  root: vault/home
+- id: contacts
+  title: Contacts
+  description: People the household deals with
+  root: vault/contacts
+- id: health
+  title: Health
+  description: Health and care
+  root: vault/health
+- id: recipes
+  title: Recipes
+  description: What the household cooks
+  root: vault/recipes
+- id: travel
+  title: Travel
+  description: Trips and travel plans
+  root: vault/travel
+- id: hobbies
+  title: Hobbies
+  description: What the household does for fun
+  root: vault/hobbies
+- id: projects
+  title: Projects
+  description: Work with a goal and an end, such as a renovation
+  root: vault/projects

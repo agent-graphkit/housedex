@@ -1,0 +1,60 @@
+# Add a type only when a question needs it. Four domains have none yet.
+- name: Appliance
+  prefix: APL
+  domain: inventory
+  label: Appliance
+  description: A machine that the household owns, such as a dishwasher
+- name: Item
+  prefix: ITM
+  domain: inventory
+  label: Item
+  description: Anything else that the household owns and wants to find again
+- name: Product
+  prefix: PRD
+  domain: inventory
+  label: Product
+  description: Something that the household uses up and buys again, such as tomatoes or dishwasher tablets
+- name: Recipe
+  prefix: RCP
+  domain: recipes
+  label: Recipe
+  description: Something that the household cooks or bakes
+- name: Place
+  prefix: PLC
+  domain: home
+  label: Place
+  description: A room, a cupboard or a spot in or around the house
+- name: Automation
+  prefix: AUT
+  domain: home
+  label: Automation
+  description: Something that runs by itself, such as a rule in Home Assistant
+- name: Skill
+  prefix: SKL
+  domain: home
+  label: Skill
+  description: A written procedure that an agent follows for a kind of task
+  properties:
+    locator:
+      type: string
+      description: Where the instructions are, a path or a link
+- name: Document
+  prefix: DOC
+  domain: legal-and-admin
+  label: Document
+  description: A paper with a life of its own. A source holds the link to the file
+- name: Purchase
+  prefix: PUR
+  domain: finance
+  label: Purchase
+  description: One time that something was bought
+- name: Person
+  prefix: PER
+  domain: contacts
+  label: Person
+  description: Someone the household deals with
+- name: Project
+  prefix: PRJ
+  domain: projects
+  label: Project
+  description: Work with a goal and an end
