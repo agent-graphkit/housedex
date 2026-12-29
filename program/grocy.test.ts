@@ -3,9 +3,9 @@
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FictionalGrocy } from "@graphkit/connector-grocy/testing";
-import { GraphkitdClient, operation } from "@graphkit/core/api";
-import { startGraphkitd } from "@graphkit/core/graphkitd";
+import { FictionalGrocy } from "@agent-graphkit/connector-grocy/testing";
+import { GraphkitdClient, operation } from "@agent-graphkit/core/api";
+import { startGraphkitd } from "@agent-graphkit/core/graphkitd";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHousehold } from "../fixtures/household.ts";
 import { housedex } from "./app.ts";
