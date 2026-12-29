@@ -3,8 +3,8 @@
 import { cpSync, globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { loadModel } from "@graphkit/core/model/load";
-import { openStore } from "@graphkit/core/store";
+import { loadModel } from "@agent-graphkit/core/model/load";
+import { openStore } from "@agent-graphkit/core/store";
 import { bundle } from "../../../tools/package/bundle.ts";
 
 const DATABASE = "@ladybugdb/core";

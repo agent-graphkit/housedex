@@ -2,8 +2,8 @@
 // The end-to-end tests, the container test and the check with a real agent all start from it.
 import { cpSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { loadModel } from "@graphkit/core/model/load";
-import { openStore } from "@graphkit/core/store";
+import { loadModel } from "@agent-graphkit/core/model/load";
+import { openStore } from "@agent-graphkit/core/store";
 import { parse } from "yaml";
 import "../program/assets.ts";
 import { createWorkspace } from "../program/workspace.ts";

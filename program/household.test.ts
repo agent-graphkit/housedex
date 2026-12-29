@@ -3,8 +3,8 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GraphkitdClient, operation } from "@graphkit/core/api";
-import { startGraphkitd } from "@graphkit/core/graphkitd";
+import { GraphkitdClient, operation } from "@agent-graphkit/core/api";
+import { startGraphkitd } from "@agent-graphkit/core/graphkitd";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHousehold } from "../fixtures/household.ts";
 import { housedex } from "./app.ts";

@@ -1,11 +1,11 @@
 // Housedex's app definition (FEAT-082): what it chooses about the platform.
-import { type Program, type ProgramOptions, programOf } from "@graphkit/cli/program";
-import { fireflyConnector } from "@graphkit/connector-firefly-iii";
-import { googleDriveConnector } from "@graphkit/connector-google-drive";
-import { grocyConnector } from "@graphkit/connector-grocy";
-import { homeAssistantConnector } from "@graphkit/connector-home-assistant";
-import { notionConnector } from "@graphkit/connector-notion";
-import type { AppDefinition } from "@graphkit/core/app";
+import { type Program, type ProgramOptions, programOf } from "@agent-graphkit/cli/program";
+import { fireflyConnector } from "@agent-graphkit/connector-firefly-iii";
+import { googleDriveConnector } from "@agent-graphkit/connector-google-drive";
+import { grocyConnector } from "@agent-graphkit/connector-grocy";
+import { homeAssistantConnector } from "@agent-graphkit/connector-home-assistant";
+import { notionConnector } from "@agent-graphkit/connector-notion";
+import type { AppDefinition } from "@agent-graphkit/core/app";
 
 export const APP: AppDefinition = {
   name: "Housedex",
