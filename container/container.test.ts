@@ -1,5 +1,5 @@
-// The container image (FEAT-082). These tests need Docker and a built image, so they run only when LIFEHUB_IMAGE
-// names one: `LIFEHUB_IMAGE=lifehub npx vitest run apps/lifehub/container`. CI does so on both processor types.
+// The container image (FEAT-082). These tests need Docker and a built image, so they run only when HOUSEDEX_IMAGE
+// names one: `HOUSEDEX_IMAGE=housedex npx vitest run apps/housedex/container`. CI does so on both processor types.
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHousehold } from "../fixtures/household.ts";
 
-const IMAGE = process.env.LIFEHUB_IMAGE ?? "";
+const IMAGE = process.env.HOUSEDEX_IMAGE ?? "";
 const exec = promisify(execFile);
 const cleanups: (() => Promise<unknown> | void)[] = [];
 afterEach(async () => {
@@ -18,10 +18,10 @@ afterEach(async () => {
 });
 
 const docker = async (...args: string[]): Promise<string> => (await exec("docker", args, { maxBuffer: 64 * 1024 * 1024 })).stdout.trim();
-const unique = (): string => `lifehub-test-${randomBytes(4).toString("hex")}`;
+const unique = (): string => `housedex-test-${randomBytes(4).toString("hex")}`;
 
 function temp(): string {
-  const dir = mkdtempSync(join(tmpdir(), "lifehub-container-"));
+  const dir = mkdtempSync(join(tmpdir(), "housedex-container-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -33,7 +33,7 @@ async function volume(): Promise<string> {
   return name;
 }
 
-/** Start the Life Hub and wait until its own health check passes. */
+/** Start Housedex and wait until its own health check passes. */
 async function start(...options: string[]): Promise<string> {
   const name = unique();
   await docker("run", "--detach", "--name", name, ...options, IMAGE);
@@ -64,14 +64,14 @@ async function householdVolume(): Promise<string> {
 
 /** An agent: the MCP server inside the container, over stdio. */
 async function agent(container: string): Promise<(tool: string, args: Record<string, unknown>) => Promise<any>> {
-  const child = spawn("docker", ["exec", "--interactive", container, "lifehub-mcp", "--profile", "general"], { stdio: ["pipe", "pipe", "inherit"] });
+  const child = spawn("docker", ["exec", "--interactive", container, "housedex-mcp", "--profile", "general"], { stdio: ["pipe", "pipe", "inherit"] });
   cleanups.push(() => void child.stdin.end());
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   let id = 0;
   const send = async (method: string, params: Record<string, unknown>): Promise<any> => {
     child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params })}\n`);
     const { value, done } = await lines.next();
-    if (done) throw new Error("lifehub-mcp stopped.");
+    if (done) throw new Error("housedex-mcp stopped.");
     const reply = JSON.parse(value) as { result?: unknown; error?: { message: string } };
     if (reply.error) throw new Error(reply.error.message);
     return reply.result;
@@ -89,11 +89,11 @@ async function agent(container: string): Promise<(tool: string, args: Record<str
 /** Run a script with Node in a new container, and return what it prints. */
 const nodeIn = (script: string, ...options: string[]): Promise<string> => docker("run", "--rm", ...options, IMAGE, "node", "--input-type=module", "--eval", script);
 
-/** Decide a review item as the person: a call to caid without the header that marks an agent. */
+/** Decide a review item as the person: a call to graphkitd without the header that marks an agent. */
 const decide = (container: string, id: string, decision: string): Promise<string> =>
   docker("exec", container, "node", "--input-type=module", "--eval", `
     import { readFileSync } from "node:fs";
-    const { port, token } = JSON.parse(readFileSync("/data/.state/caid.json", "utf8"));
+    const { port, token } = JSON.parse(readFileSync("/data/.state/graphkitd.json", "utf8"));
     const reply = await fetch("http://127.0.0.1:" + port + "/review/${id}/decide", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ decision: "${decision}" }) });
     if (!reply.ok) throw new Error(await reply.text());`);
 
@@ -160,27 +160,27 @@ describe.skipIf(IMAGE === "")("the container image", { timeout: 120_000 }, () =>
     const network = unique();
     await docker("network", "create", "--internal", network);
     cleanups.push(() => docker("network", "rm", network));
-    const name = await start("--network", network, "--network-alias", "lifehub", "--network-alias", "other", "--env", "LIFEHUB_HOSTS=lifehub", "--volume", `${file}:/run/secrets/lifehub_token:ro`);
+    const name = await start("--network", network, "--network-alias", "housedex", "--network-alias", "other", "--env", "HOUSEDEX_HOSTS=housedex", "--volume", `${file}:/run/secrets/housedex_token:ro`);
 
     const script = `
       const status = async (host, headers) => (await fetch("http://" + host + ":7421/workspace", { headers })).status;
       const auth = { authorization: "Bearer " + process.env.TOKEN };
-      console.log(JSON.stringify([await status("lifehub", auth), await status("lifehub", {}), await status("lifehub", { authorization: "Bearer wrong" }), await status("other", auth)]));`;
+      console.log(JSON.stringify([await status("housedex", auth), await status("housedex", {}), await status("housedex", { authorization: "Bearer wrong" }), await status("other", auth)]));`;
     expect(JSON.parse(await nodeIn(script, "--network", network, "--env", `TOKEN=${token}`))).toEqual([200, 401, 401, 403]);
 
     const { stdout, stderr } = await exec("docker", ["logs", name]);
-    expect(stdout).toContain("caid serves");
+    expect(stdout).toContain("graphkitd serves");
     expect(stdout + stderr + (await docker("inspect", name)) + (await docker("history", "--no-trunc", IMAGE))).not.toContain(token);
-    // In the running container it is in the secret file and in caid's session file on the volume, and nowhere else.
-    const found = await docker("exec", name, "sh", "-c", `grep -rl "$(cat /run/secrets/lifehub_token)" /app /data /home /tmp /run /etc 2>/dev/null || true`);
-    expect(found.split("\n").sort()).toEqual(["/data/.state/caid.json", "/run/secrets/lifehub_token"]);
+    // In the running container it is in the secret file and in graphkitd's session file on the volume, and nowhere else.
+    const found = await docker("exec", name, "sh", "-c", `grep -rl "$(cat /run/secrets/housedex_token)" /app /data /home /tmp /run /etc 2>/dev/null || true`);
+    expect(found.split("\n").sort()).toEqual(["/data/.state/graphkitd.json", "/run/secrets/housedex_token"]);
   });
 
   it("AC-082.8 cannot be reached by another container when no host name is listed", async () => {
     const network = unique();
     await docker("network", "create", "--internal", network);
     cleanups.push(() => docker("network", "rm", network));
-    await start("--network", network, "--network-alias", "lifehub");
-    expect(await nodeIn(`await fetch("http://lifehub:7421/workspace").then((r) => console.log(r.status), (e) => console.log(e.cause.code));`, "--network", network)).toBe("ECONNREFUSED");
+    await start("--network", network, "--network-alias", "housedex");
+    expect(await nodeIn(`await fetch("http://housedex:7421/workspace").then((r) => console.log(r.status), (e) => console.log(e.cause.code));`, "--network", network)).toBe("ECONNREFUSED");
   });
 });

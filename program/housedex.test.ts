@@ -1,11 +1,11 @@
-// The Life Hub's program, its settings and its model pack (FEAT-082).
+// Housedex's program, its settings and its model pack (FEAT-082).
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadModel } from "@graphkit/core/model/load";
 import { afterEach, describe, expect, it } from "vitest";
 import "./assets.ts";
-import { APP, lifeHub } from "./app.ts";
+import { APP, housedex } from "./app.ts";
 import { fromEnvironment } from "./environment.ts";
 import { createWorkspace } from "./workspace.ts";
 
@@ -17,7 +17,7 @@ afterEach(() => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 const temp = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), "lifehub-"));
+  const dir = mkdtempSync(join(tmpdir(), "housedex-"));
   temps.push(dir);
   return dir;
 };
@@ -87,10 +87,10 @@ describe("the container's settings", () => {
   });
 
   it("listens for the named hosts with the token from the secret file", () => {
-    expect(fromEnvironment({ LIFEHUB_HOSTS: "lifehub, lifehub.home", LIFEHUB_TOKEN_FILE: secret(`${TOKEN}\n`), LIFEHUB_DATABASE_MEMORY_MB: "128" })).toEqual({
+    expect(fromEnvironment({ HOUSEDEX_HOSTS: "housedex, housedex.home", HOUSEDEX_TOKEN_FILE: secret(`${TOKEN}\n`), HOUSEDEX_DATABASE_MEMORY_MB: "128" })).toEqual({
       databaseMemory: 128 * 1024 * 1024,
       secret: expect.any(Function),
-      listen: { address: "0.0.0.0", hosts: ["lifehub", "lifehub.home"], token: TOKEN },
+      listen: { address: "0.0.0.0", hosts: ["housedex", "housedex.home"], token: TOKEN },
     });
   });
 
@@ -98,7 +98,7 @@ describe("the container's settings", () => {
     const dir = temp();
     writeFileSync(join(dir, "home_assistant_token"), `${TOKEN}\n`);
     mkdirSync(join(dir, "a-folder"));
-    const secret = fromEnvironment({ LIFEHUB_SECRETS_DIR: dir }).secret!;
+    const secret = fromEnvironment({ HOUSEDEX_SECRETS_DIR: dir }).secret!;
     expect(await secret("home_assistant_token")).toBe(TOKEN);
     expect(await secret("other")).toBeUndefined();
     await expect(secret("a-folder")).rejects.toMatchObject({ kind: "access" });
@@ -106,8 +106,8 @@ describe("the container's settings", () => {
   });
 
   it("names the variable or the file when a value cannot work", () => {
-    expect(() => fromEnvironment({ LIFEHUB_HOSTS: "lifehub", LIFEHUB_TOKEN_FILE: join(temp(), "none") })).toThrow(/needs a token.*ENOENT/);
-    for (const memory of ["32", "lots", "-1"]) expect(() => fromEnvironment({ LIFEHUB_DATABASE_MEMORY_MB: memory })).toThrow(/LIFEHUB_DATABASE_MEMORY_MB/);
+    expect(() => fromEnvironment({ HOUSEDEX_HOSTS: "housedex", HOUSEDEX_TOKEN_FILE: join(temp(), "none") })).toThrow(/needs a token.*ENOENT/);
+    for (const memory of ["32", "lots", "-1"]) expect(() => fromEnvironment({ HOUSEDEX_DATABASE_MEMORY_MB: memory })).toThrow(/HOUSEDEX_DATABASE_MEMORY_MB/);
   });
 });
 
@@ -117,6 +117,6 @@ describe("the app definition", () => {
   });
 
   it("ships no connector whose default content policy keeps text of the other app", () => {
-    expect(lifeHub().connectors.filter((c) => c().contentPolicies.default !== "none")).toEqual([]);
+    expect(housedex().connectors.filter((c) => c().contentPolicies.default !== "none")).toEqual([]);
   });
 });

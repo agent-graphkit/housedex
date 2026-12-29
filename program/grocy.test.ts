@@ -1,14 +1,14 @@
-// Grocy in the Life Hub (FEAT-086): the fictional household next to a fictional Grocy. The connector itself is tested
+// Grocy in Housedex (FEAT-086): the fictional household next to a fictional Grocy. The connector itself is tested
 // in packages/connectors/grocy.
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FictionalGrocy } from "@graphkit/connector-grocy/testing";
-import { CaidClient, operation } from "@graphkit/core/api";
-import { startCaid } from "@graphkit/core/caid";
+import { GraphkitdClient, operation } from "@graphkit/core/api";
+import { startGraphkitd } from "@graphkit/core/graphkitd";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHousehold } from "../fixtures/household.ts";
-import { lifeHub } from "./app.ts";
+import { housedex } from "./app.ts";
 import { fromEnvironment } from "./environment.ts";
 
 const cleanups: (() => Promise<unknown> | void)[] = [];
@@ -23,22 +23,22 @@ const EXAMPLE = readFileSync(join(import.meta.dirname, "..", "model-pack", "work
 
 type Call = (id: string, args?: Record<string, unknown>) => Promise<any>;
 
-/** The household with Grocy set up, served by caid as the Life Hub does. */
+/** The household with Grocy set up, served by graphkitd as Housedex does. */
 async function home(mapping = ""): Promise<{ grocy: FictionalGrocy; person: Call; agent: Call }> {
   const grocy = await new FictionalGrocy().start();
   cleanups.push(() => grocy.stop());
-  const root = mkdtempSync(join(tmpdir(), "lifehub-grocy-"));
+  const root = mkdtempSync(join(tmpdir(), "housedex-grocy-"));
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   const [dir, secrets] = [join(root, "workspace"), join(root, "secrets")];
   await createHousehold(dir);
   mkdirSync(secrets);
   writeFileSync(join(secrets, "grocy_api_key"), `${grocy.key}\n`);
   appendFileSync(join(dir, "workspace.yaml"), `\nconnectors:\n  grocy:\n    url: ${grocy.url}\n    secret: grocy_api_key\n${mapping}`);
-  const { app, ingestion } = lifeHub(fromEnvironment({ LIFEHUB_SECRETS_DIR: secrets }));
-  const caid = await startCaid(dir, { port: 0, app, ingestion, dailyBackups: false, dailyPriority: false, ingestOnStart: false, store: { bufferPoolBytes: 256 * 1024 * 1024 } });
-  cleanups.push(() => caid.stop());
+  const { app, ingestion } = housedex(fromEnvironment({ HOUSEDEX_SECRETS_DIR: secrets }));
+  const graphkitd = await startGraphkitd(dir, { port: 0, app, ingestion, dailyBackups: false, dailyPriority: false, ingestOnStart: false, store: { bufferPoolBytes: 256 * 1024 * 1024 } });
+  cleanups.push(() => graphkitd.stop());
   const as = (options: { actor?: "agent"; profile?: string }): Call => {
-    const client = new CaidClient({ workspace: dir, ...options });
+    const client = new GraphkitdClient({ workspace: dir, ...options });
     return async (id, args = {}) => {
       const { status, body } = await client.call(operation(id), args);
       expect(status, JSON.stringify(body)).toBeLessThan(300);

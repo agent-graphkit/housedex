@@ -1,5 +1,5 @@
 // What a person can change from the graph card, and what waits for them, without the browser, so that it can be
-// tested on its own (FEAT-091). Home Assistant's server passes the changes on to the Life Hub.
+// tested on its own (FEAT-091). Home Assistant's server passes the changes on to Housedex.
 import { APPS, find, relation } from "./graph.js";
 
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();

@@ -1,5 +1,5 @@
-// The graph card (FEAT-084, FEAT-085): fills a dashboard tab with the Life Hub's graph. It asks Home Assistant,
-// never the Life Hub. An administrator can also change the graph and decide what waits (FEAT-091). The drawing
+// The graph card (FEAT-084, FEAT-085): fills a dashboard tab with Housedex's graph. It asks Home Assistant,
+// never Housedex. An administrator can also change the graph and decide what waits (FEAT-091). The drawing
 // libraries load when the card first shows.
 import { canBeIn, hasThing, linkable, nameFrom, roomsFor, together, twin, typeFor, waiting, waysToLink } from "./edit.js";
 import { around, buildHome, choices, find, groupsOf, mostLinked, NOT_LINKED, other, quickFilters, START, visible, wayBetween, wordsOf } from "./graph.js";
@@ -9,7 +9,7 @@ import { STYLE } from "./style.js";
 const NARROW = 760;
 const LONGEST_LIST = 200;
 const MOST_HITS = 8;
-const LOOSE_NOTE = "By room, as in Home Assistant. These are not links in the Life Hub.";
+const LOOSE_NOTE = "By room, as in Home Assistant. These are not links in Housedex.";
 
 /** Names come from outside, so every text goes through this before it joins the page. */
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -51,7 +51,7 @@ const FRAME = `
   </main>
 </div>`;
 
-class LifeHubGraphCard extends HTMLElement {
+class HousedexGraphCard extends HTMLElement {
   #hass;
   #home;
   #review;
@@ -139,11 +139,11 @@ class LifeHubGraphCard extends HTMLElement {
   async #read() {
     let home, review;
     try {
-      const [graph, open] = await Promise.all([this.#hass.callWS({ type: "lifehub/graph" }), this.#canEdit ? this.#hass.callWS({ type: "lifehub/review" }) : undefined]);
+      const [graph, open] = await Promise.all([this.#hass.callWS({ type: "housedex/graph" }), this.#canEdit ? this.#hass.callWS({ type: "housedex/review" }) : undefined]);
       home = buildHome(graph, { areas: this.#hass.areas, devices: this.#hass.devices });
       review = open;
     } catch (e) {
-      const why = e?.code === "unknown_command" ? "Home Assistant has not loaded the Life Hub component." : (e?.message ?? "The graph could not be read.");
+      const why = e?.code === "unknown_command" ? "Home Assistant has not loaded the Housedex component." : (e?.message ?? "The graph could not be read.");
       this.#home = undefined;
       this.#say(`<h3>The graph can't be shown</h3>${esc(why)}<br><button class="main" data-do="retry">Try again</button>`);
       return;
@@ -155,7 +155,7 @@ class LifeHubGraphCard extends HTMLElement {
     // Nothing new, such as after a look at another browser tab: the drawing stays as it is.
     if (was !== undefined && same(review, before) && same([home.nodes.map((n) => [n.id, n.title, n.proposed, [...n.rooms]]), home.links], [was.nodes.map((n) => [n.id, n.title, n.proposed, [...n.rooms]]), was.links])) return;
     this.#home = home;
-    if (home.nodes.length === 0 && !this.#canEdit) return void this.#say("<h3>Nothing here yet</h3>The Life Hub holds no items.");
+    if (home.nodes.length === 0 && !this.#canEdit) return void this.#say("<h3>Nothing here yet</h3>Housedex holds no items.");
     this.#say(this.#space === undefined ? "Loading the drawing" : "");
     if (!home.byId.has(s.selected)) s.selected = null;
     if (!home.byId.has(s.focus)) s.focus = mostLinked(home)?.id ?? null;
@@ -176,7 +176,7 @@ class LifeHubGraphCard extends HTMLElement {
       this.#say("");
       this.#update();
     } catch (e) {
-      console.error("Life Hub graph:", e);
+      console.error("Housedex graph:", e);
       this.#noDrawing();
     }
   }
@@ -251,7 +251,7 @@ class LifeHubGraphCard extends HTMLElement {
     $("tools").hidden = list || review;
     $("stage").className = [s.open && !review ? "" : "closed", s.selected || s.form ? "panel" : "", s.view].join(" ");
     $("quick").innerHTML = quickFilters(home).map((q, i) => `<button data-quick="${i}" aria-pressed="${same(q.filter, s.filter)}">${esc(q.title)}</button>`).join("");
-    $("note").textContent = !whole ? "" : home.truncated ? "The graph is larger than the Life Hub sends at once. The best-linked items are shown." : s.by === "room" && (home.links.length === 0 || same(s.filter.domains, [NOT_LINKED])) ? LOOSE_NOTE : "";
+    $("note").textContent = !whole ? "" : home.truncated ? "The graph is larger than Housedex sends at once. The best-linked items are shown." : s.by === "room" && (home.links.length === 0 || same(s.filter.domains, [NOT_LINKED])) ? LOOSE_NOTE : "";
     $("empty").hidden = this.#seen.nodes.length > 0 || one || review;
     this.#drawFilters();
     this.#drawPanel();
@@ -284,7 +284,7 @@ class LifeHubGraphCard extends HTMLElement {
       this.#$("cards").hidden = true;
       this.#$("count").textContent = "";
       this.#drawLegend([]);
-      return this.#say("<h3>Nothing is linked yet</h3>Once things in the Life Hub are linked, this shows one of them with everything that belongs to it.");
+      return this.#say("<h3>Nothing is linked yet</h3>Once things in Housedex are linked, this shows one of them with everything that belongs to it.");
     }
     // One thing always shows the files and pages behind it: they are what belongs to it (FEAT-091).
     const seen = visible(home, { ...s.filter, sources: true }, new Set([s.focus]));
@@ -305,7 +305,7 @@ class LifeHubGraphCard extends HTMLElement {
           this.#say("");
           this.#update();
         })
-        .catch((e) => (console.error("Life Hub graph:", e), this.#started && this.#noDrawing()));
+        .catch((e) => (console.error("Housedex graph:", e), this.#started && this.#noDrawing()));
       return;
     }
     this.#cards.show({ home, focus: s.way ? s.way.ids[0] : s.focus, steps, links: shown, selected: s.selected, small: this.#small, colorOf: this.#groups.colorOf, room: () => this.#room() });
@@ -370,7 +370,7 @@ class LifeHubGraphCard extends HTMLElement {
     p.innerHTML = `<div class="top"><button class="icon" data-do="back" aria-label="Back" ${s.trail.length === 0 ? "hidden" : ""}>${svg("back")}</button><span></span><button class="icon" data-do="close" aria-label="Close the details">${svg("close")}</button></div>
       <div class="who" style="--c:${this.#groups.colorOf(n)}"><i class="${n.shape}">${svg(n.icon)}</i><div><h3>${esc(n.title)}</h3><p>${[n.label, this.#roomOf(n), domain].filter((x, i, a) => x && a.indexOf(x) === i).map(esc).join(", ")}</p></div></div>
       ${n.proposed ? `<div class="note"><span>This is a suggestion. It does not count until ${this.#canEdit ? "you accept it" : "an administrator accepts it"}.</span>${node}</div>` : ""}
-      ${n.links.length === 0 ? `<p class="about">Nothing in the Life Hub is linked to this yet.</p>` : ""}
+      ${n.links.length === 0 ? `<p class="about">Nothing in Housedex is linked to this yet.</p>` : ""}
       ${n.link === undefined && n.path !== undefined ? `<p class="about">Kept at ${esc(n.path)}</p>` : ""}
       ${open || make ? `<div class="acts">${open}${make}</div>` : ""}${linked ? `<div class="acts">${linked}</div>` : ""}
       ${[...by].map(([words, links]) => `<h2>${esc(words[0].toUpperCase() + words.slice(1))}</h2>${links.map(row).join("")}`).join("")}
@@ -450,7 +450,7 @@ class LifeHubGraphCard extends HTMLElement {
     all.classList.add("busy");
     let select, error;
     try {
-      select = await work((type, message) => this.#hass.callWS({ type: `lifehub/${type}`, ...message }));
+      select = await work((type, message) => this.#hass.callWS({ type: `housedex/${type}`, ...message }));
     } catch (e) {
       error = e?.message ?? "That did not work.";
     }
@@ -766,8 +766,8 @@ class LifeHubGraphCard extends HTMLElement {
   }
 }
 
-if (customElements.get("lifehub-graph-card") === undefined) {
-  customElements.define("lifehub-graph-card", LifeHubGraphCard);
+if (customElements.get("housedex-graph-card") === undefined) {
+  customElements.define("housedex-graph-card", HousedexGraphCard);
   window.customCards ??= [];
-  window.customCards.push({ type: "lifehub-graph-card", name: "Life Hub graph", description: "The Life Hub's graph, for a tab of its own" });
+  window.customCards.push({ type: "housedex-graph-card", name: "Housedex graph", description: "Housedex's graph, for a tab of its own" });
 }

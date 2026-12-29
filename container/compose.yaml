@@ -1,43 +1,43 @@
 # An example. Make the token first, in the folder of this file:
-#   openssl rand -hex 32 > lifehub_token
+#   openssl rand -hex 32 > housedex_token
 # Then: docker compose up --detach
 services:
-  lifehub:
-    image: ghcr.io/agent-graphkit/lifehub
+  housedex:
+    image: ghcr.io/agent-graphkit/housedex
     # To build it from a checkout instead:
     # build:
     #   context: ../../..
-    #   dockerfile: apps/lifehub/container/Dockerfile
-    container_name: lifehub
+    #   dockerfile: apps/housedex/container/Dockerfile
+    container_name: housedex
     restart: unless-stopped
     environment:
-      # The names that other containers may use for this one. Leave it out to keep caid inside the container.
-      LIFEHUB_HOSTS: lifehub
-      LIFEHUB_DATABASE_MEMORY_MB: "256"
+      # The names that other containers may use for this one. Leave it out to keep graphkitd inside the container.
+      HOUSEDEX_HOSTS: housedex
+      HOUSEDEX_DATABASE_MEMORY_MB: "256"
     secrets:
-      - lifehub_token
+      - housedex_token
       # For Home Assistant (README.md, Connect Home Assistant). Also remove the # at the two other places below.
       # - home_assistant_token
     volumes:
-      - lifehub_data:/data
+      - housedex_data:/data
     # Do not add `ports:`. The connection is not encrypted and there are no accounts.
     networks:
-      - lifehub
+      - housedex
       # - home
     mem_limit: 1g
 
 networks:
-  # No way out to the internet. Attach the containers that may call the Life Hub.
-  lifehub:
+  # No way out to the internet. Attach the containers that may call Housedex.
+  housedex:
     internal: true
   # A way to Home Assistant on your local network. It is a way to the internet too.
   # home:
 
 volumes:
-  lifehub_data:
+  housedex_data:
 
 secrets:
-  lifehub_token:
-    file: ./lifehub_token
+  housedex_token:
+    file: ./housedex_token
   # home_assistant_token:
   #   file: ./home_assistant_token

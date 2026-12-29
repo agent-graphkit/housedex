@@ -1,14 +1,14 @@
-// Google Drive in the Life Hub (FEAT-088): the fictional household next to a fictional Google Drive. The connector
+// Google Drive in Housedex (FEAT-088): the fictional household next to a fictional Google Drive. The connector
 // itself is tested in packages/connectors/google-drive.
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FictionalGoogleDrive } from "@graphkit/connector-google-drive/testing";
-import { CaidClient, operation } from "@graphkit/core/api";
-import { startCaid } from "@graphkit/core/caid";
+import { GraphkitdClient, operation } from "@graphkit/core/api";
+import { startGraphkitd } from "@graphkit/core/graphkitd";
 import { afterEach, expect, it } from "vitest";
 import { createHousehold } from "../fixtures/household.ts";
-import { lifeHub } from "./app.ts";
+import { housedex } from "./app.ts";
 import { fromEnvironment } from "./environment.ts";
 
 const WARRANTY = "1Dishwasher-Warranty_00000000004";
@@ -19,11 +19,11 @@ afterEach(async () => {
   for (const done of cleanups.splice(0).reverse()) await done();
 });
 
-/** A running Life Hub with Google Drive set up in its settings, and the key in a secret file. */
+/** A running Housedex with Google Drive set up in its settings, and the key in a secret file. */
 async function home(mapping = "") {
   const drive = new FictionalGoogleDrive().start();
   cleanups.push(() => drive.stop());
-  const root = mkdtempSync(join(tmpdir(), "lifehub-google-drive-"));
+  const root = mkdtempSync(join(tmpdir(), "housedex-google-drive-"));
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   const [dir, secrets] = [join(root, "workspace"), join(root, "secrets")];
   await createHousehold(dir);
@@ -31,16 +31,16 @@ async function home(mapping = "") {
   writeFileSync(join(secrets, "google_drive_key"), drive.secret);
   appendFileSync(join(dir, "workspace.yaml"), `\nconnectors:\n  google-drive:\n    owners: [${drive.owner}]\n    secret: google_drive_key\n${mapping}`);
 
-  const { app, ingestion } = lifeHub(fromEnvironment({ LIFEHUB_SECRETS_DIR: secrets }));
-  const caid = await startCaid(dir, { port: 0, app, ingestion, dailyBackups: false, dailyPriority: false, ingestOnStart: false, store: { bufferPoolBytes: 64 * 1024 * 1024 } });
+  const { app, ingestion } = housedex(fromEnvironment({ HOUSEDEX_SECRETS_DIR: secrets }));
+  const graphkitd = await startGraphkitd(dir, { port: 0, app, ingestion, dailyBackups: false, dailyPriority: false, ingestOnStart: false, store: { bufferPoolBytes: 64 * 1024 * 1024 } });
   let stopped = false;
   const stop = async () => {
-    if (!stopped) await caid.stop();
+    if (!stopped) await graphkitd.stop();
     stopped = true;
   };
   cleanups.push(stop);
   const as = (options: { actor?: "agent"; profile?: string }) => {
-    const client = new CaidClient({ workspace: dir, ...options });
+    const client = new GraphkitdClient({ workspace: dir, ...options });
     return async (id: string, args: Record<string, unknown> = {}): Promise<any> => (await client.call(operation(id), args)).body;
   };
   const person = as({});

@@ -1,4 +1,4 @@
-// The `lifehub-mcp` command in the container image. caid is the container's main process, so this never starts one.
+// The `housedex-mcp` command in the container image. graphkitd is the container's main process, so this never starts one.
 import { useImageFiles } from "./setup.ts";
 
 useImageFiles(import.meta.url);

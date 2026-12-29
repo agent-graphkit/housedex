@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The `lifehub-mcp` entry point: the MCP server over stdio, with the Life Hub's tools and texts for agents.
+// The `housedex-mcp` entry point: the MCP server over stdio, with Housedex's tools and texts for agents.
 import "./assets.ts";
 import { readFileSync } from "node:fs";
 import { agentInstructions, GUIDE_FILE } from "@graphkit/agent-kit";

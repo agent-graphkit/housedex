@@ -1,13 +1,13 @@
-// Suggested links in the Life Hub (FEAT-090): the fictional household, with items of a fictional Firefly III that name its things.
+// Suggested links in Housedex (FEAT-090): the fictional household, with items of a fictional Firefly III that name its things.
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FictionalFirefly } from "@graphkit/connector-firefly-iii/testing";
-import { CaidClient, operation } from "@graphkit/core/api";
-import { startCaid } from "@graphkit/core/caid";
+import { GraphkitdClient, operation } from "@graphkit/core/api";
+import { startGraphkitd } from "@graphkit/core/graphkitd";
 import { afterEach, expect, it } from "vitest";
 import { createHousehold } from "../fixtures/household.ts";
-import { lifeHub } from "./app.ts";
+import { housedex } from "./app.ts";
 import { fromEnvironment } from "./environment.ts";
 
 const cleanups: (() => Promise<unknown> | void)[] = [];
@@ -21,18 +21,18 @@ it("AC-090.8 links a payment and an account to the things that they name, once a
   Object.assign(firefly.part("5"), { description: "Boormachine with spare battery", tags: ["hub"] });
   firefly.rename("account:1", "Savings for the family tent");
   cleanups.push(() => firefly.stop());
-  const root = mkdtempSync(join(tmpdir(), "lifehub-firefly-"));
+  const root = mkdtempSync(join(tmpdir(), "housedex-firefly-"));
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   const [dir, secrets] = [join(root, "workspace"), join(root, "secrets")];
   await createHousehold(dir);
   mkdirSync(secrets);
   writeFileSync(join(secrets, "firefly_token"), `${firefly.token}\n`);
   appendFileSync(join(dir, "workspace.yaml"), `\nconnectors:\n  firefly-iii:\n    url: ${firefly.url}\n    secret: firefly_token\n    mapping:\n      items:\n        payment: { type: Purchase }\n`);
-  const { app, ingestion } = lifeHub(fromEnvironment({ LIFEHUB_SECRETS_DIR: secrets }));
-  const caid = await startCaid(dir, { port: 0, app, ingestion, dailyBackups: false, dailyPriority: false, ingestOnStart: false, store: { bufferPoolBytes: 64 * 1024 * 1024 } });
-  cleanups.push(() => caid.stop());
+  const { app, ingestion } = housedex(fromEnvironment({ HOUSEDEX_SECRETS_DIR: secrets }));
+  const graphkitd = await startGraphkitd(dir, { port: 0, app, ingestion, dailyBackups: false, dailyPriority: false, ingestOnStart: false, store: { bufferPoolBytes: 64 * 1024 * 1024 } });
+  cleanups.push(() => graphkitd.stop());
   const as = (options: { actor?: "agent"; profile?: string }) => {
-    const client = new CaidClient({ workspace: dir, ...options });
+    const client = new GraphkitdClient({ workspace: dir, ...options });
     return async (id: string, args: Record<string, unknown> = {}): Promise<any> => (await client.call(operation(id), args)).body;
   };
   const [person, agent] = [as({}), as({ actor: "agent", profile: "general" })];

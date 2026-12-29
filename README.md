@@ -1,6 +1,6 @@
-# Life Hub
+# Housedex
 
-A household's own knowledge graph, on the same platform as CAI: what the household owns, where it is, which papers belong to it and what handles it. It holds names and links. The content stays in the other apps. What it is and what it leaves out: [its profile](../../blueprint/apps/lifehub.md).
+A household's own knowledge graph, on the same platform as Corpdex: what the household owns, where it is, which papers belong to it and what handles it. It holds names and links. The content stays in the other apps. What it is and what it leaves out: [its profile](../../blueprint/apps/housedex.md).
 
 You ask an agent "when does my dishwasher warranty end?", the graph says which paper to read, and the agent reads it.
 
@@ -9,7 +9,7 @@ You ask an agent "when does my dishwasher warranty end?", the graph says which p
 | Folder | What |
 | --- | --- |
 | `model-pack/` | The starting model: domains, types and relations. The first start copies it into your workspace, and from then on it is yours |
-| `program/` | What `lifehub` and `lifehub-mcp` run: the platform with the Life Hub's choices |
+| `program/` | What `housedex` and `housedex-mcp` run: the platform with Housedex's choices |
 | `container/` | The container image, and [how to run it](container/README.md) |
 | `home-assistant/` | The component and card that show the graph in a [Home Assistant dashboard](home-assistant/README.md) |
 | `fixtures/` | A fictional household for tests |
@@ -19,8 +19,8 @@ You ask an agent "when does my dishwasher warranty end?", the graph says which p
 After `npm install` in the repository root:
 
 ```sh
-node apps/lifehub/fixtures/household.ts ~/lifehub-check       # a workspace with the fictional household
-node apps/lifehub/program/cli.ts serve ~/lifehub-check        # leave it running
+node apps/housedex/fixtures/household.ts ~/housedex-check       # a workspace with the fictional household
+node apps/housedex/program/cli.ts serve ~/housedex-check        # leave it running
 ```
 
 ## Check it with a real agent
@@ -30,18 +30,18 @@ node apps/lifehub/program/cli.ts serve ~/lifehub-check        # leave it running
 | | |
 | --- | --- |
 | Run by | Claude, at the product owner's request, on the product owner's home server |
-| Agent | Claude Code 2.1.358, in a new session with only the Life Hub's tools and read access to files |
+| Agent | Claude Code 2.1.358, in a new session with only Housedex's tools and read access to files |
 | First call | `get_context`, with the task "Find the dishwasher and its warranty end date" |
 | Answer | "Your dishwasher warranty ends on **14 March 2029**", naming the warranty certificate it read |
 
-That server runs Ubuntu 20.04, which has no OpenSSL 3, and the database needs it. So `serve` and `lifehub-mcp` ran from the checkout in a temporary `node:26-bookworm` container, and the agent ran on the server itself. To run the check again:
+That server runs Ubuntu 20.04, which has no OpenSSL 3, and the database needs it. So `serve` and `housedex-mcp` ran from the checkout in a temporary `node:26-bookworm` container, and the agent ran on the server itself. To run the check again:
 
 1. Create the fictional household as above, and leave `serve` running.
 2. Connect a new agent that has no other tools for the household. With Claude Code:
 
    ```sh
-   cd ~/lifehub-check
-   claude mcp add lifehub -- node <repository>/apps/lifehub/program/mcp.ts --workspace ~/lifehub-check
+   cd ~/housedex-check
+   claude mcp add housedex -- node <repository>/apps/housedex/program/mcp.ts --workspace ~/housedex-check
    claude
    ```
 

@@ -1,4 +1,4 @@
-# The domains of a household. The Life Hub copies these files once, into a new workspace. From then on they are yours.
+# The domains of a household. Housedex copies these files once, into a new workspace. From then on they are yours.
 - id: finance
   title: Finance
   description: Purchases, accounts, subscriptions and insurance payments
