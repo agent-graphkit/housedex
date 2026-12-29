@@ -3,10 +3,10 @@
   "name": "Housedex",
   "codeowners": ["@benvdbergh"],
   "dependencies": ["frontend", "http", "websocket_api"],
-  "documentation": "https://github.com/agent-graphkit/graphkit/blob/main/apps/housedex/home-assistant/README.md",
+  "documentation": "https://github.com/agent-graphkit/housedex-home-assistant",
   "integration_type": "service",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/agent-graphkit/graphkit/issues",
+  "issue_tracker": "https://github.com/agent-graphkit/housedex-home-assistant/issues",
   "requirements": [],
   "version": "0.0.0"
 }
