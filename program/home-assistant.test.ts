@@ -19,7 +19,8 @@ import { fromEnvironment } from "./environment.ts";
 
 const DISHWASHER = "device:4f1d0c7be2a94c0f8b6a1f0d5c3e7a21";
 const TABLET = "device:c2a85e90d7134b6f9e4c7d1a0b8f3652";
-const STORE = { bufferPoolBytes: 64 * 1024 * 1024 };
+// The Life Hub's default. With 64 MB, a context can fill the memory while it searches.
+const STORE = { bufferPoolBytes: 256 * 1024 * 1024 };
 
 const cleanups: (() => Promise<unknown> | void)[] = [];
 afterEach(async () => {
