@@ -14,7 +14,9 @@ RUN --mount=type=secret,id=ca_bundle \
 RUN mkdir /openssl && cp /usr/lib/*-linux-gnu/libssl.so.3 /usr/lib/*-linux-gnu/libcrypto.so.3 /openssl/
 
 FROM node:26-bookworm-slim
-LABEL org.opencontainers.image.title="Life Hub"
+LABEL org.opencontainers.image.title="Life Hub" \
+      org.opencontainers.image.source="https://github.com/agent-graphkit/graphkit" \
+      org.opencontainers.image.licenses="MIT"
 ENV NODE_ENV=production \
     CAI_WORKSPACE=/data \
     CAI_LBUG_EXTENSION_DIR=/app/extensions

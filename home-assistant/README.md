@@ -9,13 +9,9 @@ Home Assistant's server asks the Life Hub, and your browser asks Home Assistant.
 You need Home Assistant 2026.12 or later and access to its configuration folder.
 
 1. **Let Home Assistant reach the Life Hub.** Give the Life Hub a token and the name `lifehub`, and put both containers on one private network: [Let another container call it](../container/README.md#let-another-container-call-it). Do not publish the port.
-2. **Build the drawing libraries and copy the component.** In this folder, with Node.js 22.18 or later:
+2. **Copy the component.** Unpack `lifehub.zip` from the newest Life Hub [release](https://github.com/agent-graphkit/graphkit/releases) into `custom_components/lifehub` in your Home Assistant configuration folder.
 
-   ```sh
-   npm ci && npm run build
-   ```
-
-   Then copy `custom_components/lifehub` to the `custom_components` folder of your Home Assistant configuration.
+   From a checkout, build the drawing libraries first: run `npm ci && npm run build` in this folder, with Node.js 22.18 or later. Then copy `custom_components/lifehub`.
 3. **Add the token** to `secrets.yaml`, as `lifehub_token: <the token>`, and this to `configuration.yaml`:
 
    ```yaml
@@ -36,7 +32,7 @@ You need Home Assistant 2026.12 or later and access to its configuration folder.
        - type: custom:lifehub-graph-card
    ```
 
-To update, build and copy again, and restart Home Assistant. Update the Life Hub first: this version needs a Life Hub with FEAT-091.
+To update, replace that folder with the new one, and restart Home Assistant. Update the Life Hub first: this version needs a Life Hub with FEAT-091.
 
 ## What you see
 
@@ -66,7 +62,7 @@ What you do yourself counts at once. There is no undo, but you can link and add 
 | Home Assistant cannot reach the Life Hub | Is it running, on the same network, and with `LIFEHUB_HOSTS` set? |
 | The Life Hub refused Home Assistant's token or address | Is the token the same on both sides? Is the name in `url` one of `LIFEHUB_HOSTS`? |
 | Home Assistant has not loaded the Life Hub component | Is `lifehub:` in `configuration.yaml`, and was Home Assistant restarted? |
-| The drawing can't start here | Did you build the libraries before copying (step 2)? Does the browser support WebGL? |
+| The drawing can't start here | Did you build the libraries, if you copied from a checkout (step 2)? Does the browser support WebGL? |
 
 ## Working on it
 
