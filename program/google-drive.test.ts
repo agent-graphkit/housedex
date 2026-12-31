@@ -56,7 +56,7 @@ it("AC-088.8 suggests the paper for the dishwasher and shows it once a person ag
   const first = (await person("ingest.run")).ingest;
   expect(first.suggested_links).toHaveLength(1);
   expect(first.connectors[0]).toMatchObject({ id: "google-drive", status: "ok", added: 5, proposed: [], unmapped_items: { folder: 2, file: 3 } });
-  const { rows } = await agent("graph.cypher", { query: SOURCES });
+  const { items: rows } = await agent("graph.cypher", { query: SOURCES });
   expect(rows.map((r: { title: string }) => r.title)).toEqual(["Dishwasher warranty.pdf", "Home insurance", "House", "Paint colors", "Warranties"]);
   const source = rows[0] as { id: string; locator: string };
   expect(source.locator).toBe(LINK);
@@ -89,7 +89,7 @@ it("uses a source that a person made earlier for the same file", async () => {
   const { person, agent, ingest } = await home();
   const made = await person("sources.create", { title: "The warranty", source_kind: "web", locator: LINK });
   expect(await ingest()).toMatchObject({ status: "ok", added: 4, updated: 1 });
-  const { rows } = await agent("graph.cypher", { query: SOURCES });
+  const { items: rows } = await agent("graph.cypher", { query: SOURCES });
   expect(rows).toHaveLength(5);
   expect(rows.find((r: { locator: string }) => r.locator === LINK).id).toBe(made.node_id);
 });

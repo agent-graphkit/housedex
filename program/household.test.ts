@@ -65,7 +65,7 @@ describe("the dishwasher", () => {
   it("AC-082.12 is the first match, with its warranty file, purchase, automation, place and skill", async () => {
     const { dir, agent } = await household();
     const { status, body } = await agent("context.get", { task: QUESTION });
-    expect(status).toBe(200);
+    expect(status).toBe(201);
     expect(body.matched_entities.items[0]).toMatchObject({ id: "APL-dishwasher", match: "clear" });
     expect(ids(body.neighbors)).toEqual(expect.arrayContaining(["DOC-dishwasher-warranty", "PUR-dishwasher", "AUT-dishwasher-off-peak", "PLC-kitchen"]));
     expect(body.applicable_skills.items).toContainEqual(expect.objectContaining({ id: "SKL-warranty-lookup", where: "files/skill-warranty-lookup.md" }));
@@ -90,7 +90,7 @@ describe("the dishwasher", () => {
     const { agent, person } = await household();
     const context_id = await contextOf(agent);
     const proposed = await agent("proposals.change", { ...(await move(agent)), context_id });
-    expect(proposed.status).toBe(200);
+    expect(proposed.status).toBe(201);
 
     const queue = (await person("review.list", { node: "APL-dishwasher" })).body.items;
     expect(queue).toHaveLength(1);
@@ -110,7 +110,7 @@ describe("the dishwasher", () => {
     expect((await person("review.list")).body.items).toEqual([]);
 
     const context_id = await contextOf(agent);
-    expect((await agent("proposals.change", { ...change, context_id })).status).toBe(200);
+    expect((await agent("proposals.change", { ...change, context_id })).status).toBe(201);
   });
 
   // covers: AC-082.17
@@ -120,8 +120,14 @@ describe("the dishwasher", () => {
     const change = { ...(await move(agent)), context_id };
     await agent("proposals.change", change);
     const [item] = (await person("review.list")).body.items;
-    for (const args of [{ id: item.id, decision: "confirm" }, { id: item.id, decision: "reject" }, { id: "bulk", decision: "confirm", ids: [item.id] }, { id: "bulk", decision: "confirm", min_confidence: 0 }]) {
-      const refused = await agent("review.decide", { ...args, context_id });
+    const tries: [string, Record<string, unknown>][] = [
+      ["review.decide", { id: item.id, decision: "confirm" }],
+      ["review.decide", { id: item.id, decision: "reject" }],
+      ["review.decide-many", { decision: "confirm", ids: [item.id] }],
+      ["review.decide-many", { decision: "confirm", min_confidence: 0 }],
+    ];
+    for (const [id, args] of tries) {
+      const refused = await agent(id, { ...args, context_id });
       expect([refused.status, refused.body.error?.code], JSON.stringify(args)).toEqual([403, "blocked"]);
     }
     expect((await person("review.list")).body.items).toHaveLength(1);

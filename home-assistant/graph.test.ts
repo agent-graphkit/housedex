@@ -81,8 +81,8 @@ describe("the graph card", () => {
   it("AC-091.1 reads for everyone, and passes a fixed list of changes on for a signed-in administrator only", () => {
     const code = readFileSync(join(COMPONENT, "__init__.py"), "utf8");
     expect([...code.matchAll(/self\._call\("(\w+)", f?"([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual([
-      "POST /graph/query", "GET /model", "GET /review", "POST /nodes", "POST /review/bulk/decide",
-      "PUT /nodes/{quote(start, safe='')}/edges", "POST /nodes/{quote(thing, safe='')}/retire", "POST /proposals", "POST /review/{item}/decide", "POST /review/{item}/decide",
+      "GET /graph?include_notes=true&include_proposals=true", "GET /model", "GET /proposals", "POST /nodes", "POST /proposals/decide",
+      "POST /nodes/{quote(start, safe='')}/edges", "POST /nodes/{quote(thing, safe='')}/retire", "POST /proposals", "POST /proposals/{item}/decide", "POST /proposals/{item}/decide",
     ]);
     // One command for everyone. Every other one comes from the one place that checks who asks.
     expect(code.match(/vol\.Required\("type"\)/g)).toHaveLength(2);

@@ -41,6 +41,8 @@ REVIEW_FIELDS = ("id", "kind", "title", "proposal", "original", "replaces", "evi
 
 ID = vol.All(cv.string, vol.Match(r"^[A-Za-z0-9_.-]{1,200}\Z"))
 QUEUE_ID = vol.All(cv.string, vol.Match(r"^(edge|node):[A-Za-z0-9_.-]{1,200}\Z"))
+# The version of the Housedex API that these calls are written for.
+API_VERSION = "2"
 NAME = vol.All(cv.string, vol.Strip, vol.Length(min=1, max=200))
 
 CONFIG_SCHEMA = vol.Schema(
@@ -70,7 +72,7 @@ class Housedex:
     def __init__(self, session: aiohttp.ClientSession, url: str, token: str) -> None:
         self._session = session
         self._url = url.rstrip("/")
-        self._headers = {"Authorization": f"Bearer {token}"}
+        self._headers = {"Authorization": f"Bearer {token}", "graphkit-api-version": API_VERSION}
 
     async def _call(self, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         try:
@@ -81,9 +83,12 @@ class Housedex:
                     raise HousedexError("refused", "Housedex refused Home Assistant's token or address.")
                 if 400 <= response.status < 500:
                     # Housedex's own reason, such as a link that the model does not allow.
-                    reason = (await response.json()).get("error", {}).get("message", "")
+                    error = (await response.json()).get("error", {})
+                    if error.get("code") == "unsupported-version":
+                        raise HousedexError("failed", "Housedex and its Home Assistant integration do not fit together. Update both.")
+                    reason = error.get("message", "")
                     raise HousedexError("refused_change", f"Housedex did not accept this. {reason}".strip())
-                if response.status != 200:
+                if not 200 <= response.status < 300:
                     raise HousedexError("failed", f"Housedex answered with an error ({response.status}).")
                 return await response.json()
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
@@ -93,10 +98,10 @@ class Housedex:
     async def graph(self) -> dict[str, Any]:
         """Everything in effect or proposed, with the names of the domains."""
         answer, model = await asyncio.gather(
-            self._call("POST", "/graph/query", {"name": "explorer-graph", "params": {"include_notes": True, "include_proposals": True}}),
+            self._call("GET", "/graph?include_notes=true&include_proposals=true"),
             self._call("GET", "/model"),
         )
-        rows = answer["rows"]
+        rows = answer["items"]
         return {
             "nodes": [{f: r.get(f) for f in NODE_FIELDS} for r in rows if r["element"] == "node"],
             "edges": [{f: r.get(f) for f in EDGE_FIELDS} for r in rows if r["element"] == "edge"],
@@ -108,7 +113,7 @@ class Housedex:
 
     async def review(self) -> dict[str, Any]:
         """What waits for a person."""
-        answer = await self._call("GET", "/review")
+        answer = await self._call("GET", "/proposals")
         return {
             "items": [{f: i.get(f) for f in REVIEW_FIELDS} for i in answer["items"]],
             "batches": [{f: b.get(f) for f in ("id", "title", "rationale")} for b in answer.get("batches", [])],
@@ -133,12 +138,12 @@ class Housedex:
 
     async def unlink(self, msg: dict[str, Any]) -> dict[str, Any]:
         """End a link."""
-        await self._change("edge", msg["link"], {"retire": True})
+        await self._change(msg["link"], {"retire": True})
         return {}
 
     async def rename(self, msg: dict[str, Any]) -> dict[str, Any]:
         """Give a thing another name."""
-        await self._change("node", msg["thing"], {"title": msg["title"]})
+        await self._change(msg["thing"], {"title": msg["title"]})
         return {}
 
     async def remove(self, msg: dict[str, Any]) -> dict[str, Any]:
@@ -149,11 +154,11 @@ class Housedex:
     async def decide(self, msg: dict[str, Any]) -> dict[str, Any]:
         """Accept or reject what waits."""
         body = {"decision": "confirm" if msg["accept"] else "reject", "ids": msg["ids"]}
-        answer = await self._call("POST", "/review/bulk/decide", body)
+        answer = await self._call("POST", "/proposals/decide", body)
         return {"decided": len(answer.get("results", [])), "skipped": len(answer.get("skipped", []))}
 
     async def _set_edges(self, start: str, edges: list[dict[str, Any]]) -> None:
-        answer = await self._call("PUT", f"/nodes/{quote(start, safe='')}/edges", {"edges": edges})
+        answer = await self._call("POST", f"/nodes/{quote(start, safe='')}/edges", {"edges": edges})
         for result in answer["results"]:
             if result["outcome"] == "refused":
                 raise HousedexError("refused_change", f"Housedex did not accept this link. {result.get('reason', '')}".strip())
@@ -161,16 +166,16 @@ class Housedex:
     async def _retire(self, thing: str) -> None:
         await self._call("POST", f"/nodes/{quote(thing, safe='')}/retire", {"status": "archived"})
 
-    async def _change(self, kind: str, target: str, values: dict[str, Any]) -> None:
+    async def _change(self, target: str, values: dict[str, Any]) -> None:
         """Housedex changes what is there through a proposal, which the person who asked accepts at once."""
         proposal = await self._call("POST", "/proposals", {"target": target, "values": values})
         if not proposal.get("id") or proposal.get("outcome") == "refused":
             raise HousedexError("refused_change", f"Housedex did not accept this. {proposal.get('reason', '')}".strip())
-        item = quote(f"{kind}:{proposal['id']}", safe="")
+        item = quote(proposal["id"], safe="")
         try:
-            await self._call("POST", f"/review/{item}/decide", {"decision": "confirm"})
+            await self._call("POST", f"/proposals/{item}/decide", {"decision": "confirm"})
         except HousedexError:
-            await self._call("POST", f"/review/{item}/decide", {"decision": "reject"})
+            await self._call("POST", f"/proposals/{item}/decide", {"decision": "reject"})
             raise
 
 
