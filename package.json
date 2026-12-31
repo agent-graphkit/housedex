@@ -16,7 +16,7 @@
     "card:build": "npm --prefix home-assistant run build"
   },
   "dependencies": {
-    "agent-graphkit": "0.1.0"
+    "agent-graphkit": "0.2.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
