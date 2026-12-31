@@ -187,7 +187,7 @@ describe("in Housedex", () => {
     const h = await home();
     const { person, agent } = await serve(h);
     await person("ingest.run");
-    const { rows } = await agent("graph.cypher", { query: "MATCH (n) WHERE n.kind = 'source' AND n.title = 'Dishwasher' RETURN n.id AS id" });
+    const { items: rows } = await agent("graph.cypher", { query: "MATCH (n) WHERE n.kind = 'source' AND n.title = 'Dishwasher' RETURN n.id AS id" });
     const source = rows[0] as { id: string };
     const linked = await person("edges.set", { id: "APL-dishwasher", edges: [{ type: "HAS_SOURCE", to: source.id, evidence: ["It is the same machine"] }] });
     // The run had suggested this link already (FEAT-090), so the person's own write accepts it.

@@ -94,7 +94,7 @@ const decide = (container: string, id: string, decision: string): Promise<string
   docker("exec", container, "node", "--input-type=module", "--eval", `
     import { readFileSync } from "node:fs";
     const { port, token } = JSON.parse(readFileSync("/data/.state/graphkitd.json", "utf8"));
-    const reply = await fetch("http://127.0.0.1:" + port + "/review/${id}/decide", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ decision: "${decision}" }) });
+    const reply = await fetch("http://127.0.0.1:" + port + "/proposals/${id}/decide", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ decision: "${decision}" }) });
     if (!reply.ok) throw new Error(await reply.text());`);
 
 /** Every node and edge, proposals included, and the model files. */
@@ -103,7 +103,7 @@ async function everything(container: string): Promise<{ nodes: string[]; edges: 
   const rows = async (query: string): Promise<string[]> => {
     const answer = await call("query_graph", { query });
     expect(answer.truncated ?? false).toBe(false);
-    return answer.rows.map((r: unknown) => JSON.stringify(r)).sort();
+    return answer.items.map((r: unknown) => JSON.stringify(r)).sort();
   };
   return {
     nodes: await rows("MATCH (n) RETURN n.id AS id, n.type AS type, n.title AS title, n.status AS status"),

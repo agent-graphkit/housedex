@@ -26,7 +26,7 @@ Agents propose, and only a person accepts or rejects. The easiest place is the *
 docker exec -i housedex node --input-type=module - <<'JS'
 import { readFileSync } from "node:fs";
 const { port, token } = JSON.parse(readFileSync("/data/.state/graphkitd.json", "utf8"));
-const reply = await fetch(`http://127.0.0.1:${port}/review`, { headers: { authorization: `Bearer ${token}` } });
+const reply = await fetch(`http://127.0.0.1:${port}/proposals`, { headers: { authorization: `Bearer ${token}` } });
 for (const { id, kind, title } of (await reply.json()).items) console.log(id, kind, title ?? "");
 JS
 ```
@@ -37,7 +37,7 @@ And this decides one item. Set `ID`, and `confirm` or `reject`:
 docker exec -i -e ID=<id> -e DECISION=confirm housedex node --input-type=module - <<'JS'
 import { readFileSync } from "node:fs";
 const { port, token } = JSON.parse(readFileSync("/data/.state/graphkitd.json", "utf8"));
-const reply = await fetch(`http://127.0.0.1:${port}/review/${encodeURIComponent(process.env.ID)}/decide`, {
+const reply = await fetch(`http://127.0.0.1:${port}/proposals/${encodeURIComponent(process.env.ID)}/decide`, {
   method: "POST",
   headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
   body: JSON.stringify({ decision: process.env.DECISION }),
@@ -53,8 +53,8 @@ docker exec -i -e CONNECTOR=grocy housedex node --input-type=module - <<'JS'
 import { readFileSync } from "node:fs";
 const { port, token } = JSON.parse(readFileSync("/data/.state/graphkitd.json", "utf8"));
 const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
-const { items } = await (await fetch(`http://127.0.0.1:${port}/review?proposer=connector:${process.env.CONNECTOR}`, { headers })).json();
-const reply = await fetch(`http://127.0.0.1:${port}/review/bulk/decide`, { method: "POST", headers, body: JSON.stringify({ decision: "confirm", ids: items.map((i) => i.id) }) });
+const { items } = await (await fetch(`http://127.0.0.1:${port}/proposals?proposer=connector:${process.env.CONNECTOR}`, { headers })).json();
+const reply = await fetch(`http://127.0.0.1:${port}/proposals/decide`, { method: "POST", headers, body: JSON.stringify({ decision: "confirm", ids: items.map((i) => i.id) }) });
 console.log(reply.status, `${items.length} proposals`);
 JS
 ```

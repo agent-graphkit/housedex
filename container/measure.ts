@@ -59,7 +59,7 @@ try {
   await sleep(IDLE_SECONDS * 1000);
   const idle = memory(name);
   const ask = `import { readFileSync } from "node:fs"; const { port, token } = JSON.parse(readFileSync("/data/.state/graphkitd.json", "utf8"));
-    for (let i = 0; i < 100; i++) await (await fetch("http://127.0.0.1:" + port + "/context", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ task: "when does my dishwasher warranty end?" }) })).text();`;
+    for (let i = 0; i < 100; i++) await (await fetch("http://127.0.0.1:" + port + "/contexts", { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ task: "when does my dishwasher warranty end?" }) })).text();`;
   docker("exec", name, "node", "--input-type=module", "--eval", ask);
   await sleep(IDLE_SECONDS * 1000);
 

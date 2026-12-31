@@ -51,7 +51,7 @@ async function home(mapping = ""): Promise<{ grocy: FictionalGrocy; person: Call
 const run = async (person: Call) => (await person("ingest.run")).ingest.connectors[0];
 /** What the connector proposed and nobody decided. */
 const waiting = async (person: Call): Promise<{ id: string; kind: string; title?: string }[]> => (await person("review.list", { proposer: "connector:grocy" })).items;
-const decide = async (person: Call, decision: "confirm" | "reject", ids: string[]) => person("review.decide", { id: "bulk", decision, ids });
+const decide = async (person: Call, decision: "confirm" | "reject", ids: string[]) => person("review.decide-many", { decision, ids });
 
 describe("Grocy without a mapping", () => {
   // covers: AC-086.2, AC-086.4
@@ -59,7 +59,7 @@ describe("Grocy without a mapping", () => {
     const { grocy, person, agent } = await home();
     expect(await run(person)).toMatchObject({ status: "ok", added: 8, proposed: [], unmapped_items: { recipe: 2, product: 2, brand: 1, location: 1, store: 1, equipment: 1 } });
     expect(await waiting(person)).toEqual([]);
-    const { rows } = await agent("graph.cypher", { query: "MATCH (n) WHERE n.kind = 'source' AND n.source_kind = 'grocy' RETURN n.title AS title, n.locator AS link" });
+    const { items: rows } = await agent("graph.cypher", { query: "MATCH (n) WHERE n.kind = 'source' AND n.source_kind = 'grocy' RETURN n.title AS title, n.locator AS link" });
     expect(Object.fromEntries(rows.map((r: { title: string; link: string }) => [r.title, r.link]))).toEqual({
       "Tomato soup": `${grocy.url}/recipes?recipe=1`,
       "Vegetable stock": `${grocy.url}/recipes?recipe=2`,
@@ -70,7 +70,7 @@ describe("Grocy without a mapping", () => {
       "Corner Shop": `${grocy.url}/shoppinglocation/1`,
       Dishwasher: `${grocy.url}/equipment/1`,
     });
-    const all = JSON.stringify((await agent("graph.cypher", { query: "MATCH (n) WHERE n.source_kind = 'grocy' RETURN n" })).rows);
+    const all = JSON.stringify((await agent("graph.cypher", { query: "MATCH (n) WHERE n.source_kind = 'grocy' RETURN n" })).items);
     for (const text of ["4711", "Boil", "ripe ones", "fictional garden", "2026-04-06"]) expect(all).not.toContain(text);
 
     expect(await run(person)).toMatchObject({ status: "ok", added: 0, updated: 0, proposed: [] });
@@ -88,7 +88,7 @@ describe("Grocy with the example mapping", () => {
 
     const { skipped = [] } = await decide(person, "confirm", proposed.map((i) => i.id));
     expect(skipped).toEqual([]);
-    const { rows } = await agent("graph.cypher", { query: "MATCH (r)-[e:USES_INGREDIENT]->(p) RETURN r.title AS recipe, p.title AS uses" });
+    const { items: rows } = await agent("graph.cypher", { query: "MATCH (r)-[e:USES_INGREDIENT]->(p) RETURN r.title AS recipe, p.title AS uses" });
     expect(rows.map((r: { recipe: string; uses: string }) => `${r.recipe} uses ${r.uses}`).sort()).toEqual(["Tomato soup uses Tomatoes", "Tomato soup uses Vegetable stock", "Vegetable stock uses Carrots"]);
 
     const body = await agent("context.get", { task: "what can I cook with the tomatoes?" });

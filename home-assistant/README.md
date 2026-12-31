@@ -32,7 +32,7 @@ You need Home Assistant 2026.12 or later and access to its configuration folder.
        - type: custom:housedex-graph-card
    ```
 
-To update, replace that folder with the new one, and restart Home Assistant. Update Housedex first: this version needs a Housedex with FEAT-091.
+To update, replace that folder with the new one, and restart Home Assistant. Update Housedex first: this version needs a Housedex that uses GraphKit 0.2.0 or later.
 
 ## What you see
 
