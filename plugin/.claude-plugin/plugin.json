@@ -1,7 +1,7 @@
 {
   "name": "housedex",
   "displayName": "Housedex",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Claude looks things up in Housedex before it answers, and Housedex learns from your conversations.",
   "author": {
     "name": "benvdbergh",
