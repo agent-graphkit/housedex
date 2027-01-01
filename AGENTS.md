@@ -16,7 +16,8 @@ The product knowledge base, the blueprint, lives in `agent-graphkit/graphkit` un
 | `custom_components/housedex/`, `hacs.json` | The Home Assistant integration and card, which HACS installs from a release |
 | `home-assistant/` | The build of the card's drawing libraries, and the card's tests |
 | `fixtures/` | A fictional household for tests |
-| `tools/` | The bundler of the container image |
+| `plugin/`, `.claude-plugin/` | The Claude Code plugin, which the platform generates, and the marketplace that lists it |
+| `tools/` | The bundler of the container image, and the plugin generator |
 
 ## Rules
 
@@ -29,4 +30,4 @@ The product knowledge base, the blueprint, lives in `agent-graphkit/graphkit` un
 
 ## Checks
 
-Node.js 26 LTS (minimum 22.18). `npm ci`, then `npm run typecheck` and `npm test`. The card's drawing libraries: `npm ci` and `npm run build` in `home-assistant/`. The image needs Docker: `docker build --file container/Dockerfile --tag housedex .`, then `HOUSEDEX_IMAGE=housedex npx vitest run container`.
+Node.js 26 LTS (minimum 22.18). `npm ci`, then `npm run typecheck` and `npm test`. After updating `agent-graphkit`, run `npm run gen:plugin`; a test fails while the plugin is stale. The card's drawing libraries: `npm ci` and `npm run build` in `home-assistant/`. The image needs Docker: `docker build --file container/Dockerfile --tag housedex .`, then `HOUSEDEX_IMAGE=housedex npx vitest run container`.

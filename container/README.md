@@ -12,11 +12,14 @@ To build it yourself, run `docker build --file container/Dockerfile --tag housed
 
 The first start creates a workspace from the starting model on the volume. A later start, or a newer image, does not change your model or your settings.
 
-This is all an agent on the same machine needs. Connect it to the MCP server inside the container, for example in Claude Code:
+This is all an agent on the same machine needs. For Claude Code, install [the plugin](../plugin/README.md): Claude then looks things up before it answers, and Housedex learns from your conversations.
 
-```sh
-claude mcp add housedex -- docker exec -i housedex housedex-mcp
 ```
+/plugin marketplace add agent-graphkit/housedex
+/plugin install housedex@housedex
+```
+
+Any other agent connects to the MCP server inside the container with the command `docker exec -i housedex housedex-mcp`.
 
 ## Decide what agents propose
 

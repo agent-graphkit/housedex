@@ -17,6 +17,9 @@ export const APP: AppDefinition = {
   externalWrites: true,
   suggestLinks: true,
   guardedQueries: { profiles: ["general"] },
+  agentPlugin: { repository: "agent-graphkit/housedex", marketplace: "housedex", container: "housedex" },
+  // At night, when nobody waits for it (FEAT-097).
+  learning: { at: "03:00", overdueDays: 2 },
 };
 
 /** Housedex's program. A new connector is added here. Its default content policy is `none`: the graph holds pointers only. */

@@ -13,6 +13,7 @@
     "test": "vitest run",
     "housedex": "node program/cli.ts",
     "housedex-mcp": "node program/mcp.ts",
+    "gen:plugin": "node tools/plugin/generate.ts",
     "card:build": "npm --prefix home-assistant run build"
   },
   "dependencies": {

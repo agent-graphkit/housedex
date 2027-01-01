@@ -1,5 +1,6 @@
-# Housedex release: a tag `v<version>` publishes Housedex's two parts at that one version.
+# Housedex release: a tag `v<version>` publishes Housedex's three parts at that one version.
 # - Container image: ghcr.io/agent-graphkit/housedex, for 64-bit Intel/AMD and ARM, tagged `<version>` and `latest`
+# - Claude Code plugin: its manifest on main gets the version, after the image is published
 # - GitHub release: housedex.zip, the Home Assistant integration with its drawing libraries and the version stamped.
 #   HACS installs it from here (hacs.json).
 # The repository keeps version 0.0.0; the version comes from the tag only. CI must already be green on the tagged
@@ -125,6 +126,31 @@ jobs:
             docker push "$IMAGE:$VERSION-$arch"
           done
           docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+
+  # Claude Code reads the plugin from this repository's main branch (the marketplace in .claude-plugin/). The version in
+  # its manifest changes only here, so installed plugins update at a release and not at every commit.
+  plugin:
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Stamp the plugin's version on main
+        run: |
+          node tools/plugin/stamp-version.ts "$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add plugin/.claude-plugin/plugin.json
+          git diff --cached --quiet || git commit --message "Housedex $VERSION plugin"
+          git push origin HEAD:main
 
   # HACS reads this repository's releases and installs housedex.zip from the newest (hacs.json).
   github-release:
