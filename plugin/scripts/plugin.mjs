@@ -2,7 +2,7 @@
 // The program behind this plugin (FEAT-095, FEAT-076): it starts the app's MCP server and answers the hooks. It is the
 // same file for every app; app.json next to it says which app this is. Node only, no dependencies.
 // A hook never gets in the way: whatever goes wrong here, the message goes through, and nothing is printed.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
@@ -82,10 +82,13 @@ export function startPlan(command, args, script, platform = process.platform, ex
   return { file: command, args, shell: false };
 }
 
-/** Stop a command. On Windows, one that runs through cmd.exe is a child of it and would live on, so the whole tree is stopped. */
+/**
+ * Stop a command. On Windows, one that runs through cmd.exe is a child of it and would live on, so the whole tree is
+ * stopped. That has to end before this program does: Windows stops cmd.exe with it, and then the tree cannot be found.
+ */
 function stop(child, shell) {
   if (shell && process.platform === "win32" && child.pid !== undefined) {
-    spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true, detached: true }).on("error", () => child.kill()).unref();
+    spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true, timeout: 1_000 });
   } else child.kill();
 }
 
