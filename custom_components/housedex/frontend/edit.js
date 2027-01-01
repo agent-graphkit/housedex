@@ -1,6 +1,7 @@
 // What a person can change from the graph card, and what waits for them, without the browser, so that it can be
 // tested on its own (FEAT-091). Home Assistant's server passes the changes on to Housedex.
 import { APPS, find, relation } from "./graph.js";
+import { compareWords } from "./words.js";
 
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 /** The kind as the model's relations name it: the type of a thing, or a source. A note changes in its own file. */
@@ -87,6 +88,30 @@ function said(home, item) {
   return { does: old ? "Change the link" : "", parts: link(p), about: "" };
 }
 
+/** A change to the text of a thing (FEAT-096): where the text lives, the old and the new passage, and what is behind it. */
+function textChange(home, item) {
+  const p = item.proposal ?? {}, c = item.content ?? {}, place = c.home ?? undefined, app = APPS[place?.app];
+  const title = (item.nodes ?? []).find((n) => n.id === p.about)?.title ?? home.byId.get(p.about)?.title ?? item.title;
+  const both = typeof c.current === "string" && typeof c.proposed === "string";
+  const next = c.on_accept === "agent_writes" ? `An agent changes the page${app ? ` in ${app}` : ""}` : "Writes this to the note";
+  return {
+    id: item.id,
+    kind: "text",
+    needs: [],
+    does: "Change the text of",
+    parts: [{ id: p.about, title }],
+    about: place === undefined ? "" : place.kind === "note" ? `In the note ${place.where ?? place.title}` : `${app ? `In ${app}` : "On the page"}: ${place.title}`,
+    href: /^https?:\/\//.test(place?.where ?? "") ? place.where : undefined,
+    why: p.rationale ?? "",
+    // Accepted, and an agent still has to write it. Nobody has to decide it again.
+    accepted: p.status === "accepted",
+    canAccept: c.can_accept === true,
+    says: p.status === "accepted" ? `Accepted, not yet written. ${next}.` : c.can_accept === true ? `If you accept: ${next.charAt(0).toLowerCase()}${next.slice(1)}.` : (c.reason ?? "The current text cannot be read."),
+    ...(both ? compareWords(c.current, c.proposed) : { before: undefined, after: typeof c.proposed === "string" ? [{ text: c.proposed, changed: false }] : undefined }),
+    behind: (c.memories ?? []).map((m) => ({ text: m.statement, at: m.at ?? undefined })),
+  };
+}
+
 /** A reason in words. An address or an ID says nothing here. */
 const reason = (evidence) => (evidence ?? []).find((e) => /\s/.test(e.trim()) && !/^https?:/.test(e)) ?? "";
 
@@ -107,7 +132,10 @@ export function waiting(home, review) {
     groups.set(key, group);
   }
   for (const g of groups.values()) g.items.sort((a, b) => Number(a.kind === "edge") - Number(b.kind === "edge") || nameOf(a).localeCompare(nameOf(b)));
-  return { groups: [...groups.values()], count: items.length };
+  // Each text is read and decided on its own, so these have a group without "Accept all".
+  const texts = review.items.filter((i) => i.kind === "content").map((i) => textChange(home, i));
+  const all = [...groups.values(), ...(texts.length > 0 ? [{ id: "texts", title: "Changes to texts", why: "", single: true, items: texts }] : [])];
+  return { groups: all, count: items.length + texts.filter((t) => t.canAccept).length };
 }
 const nameOf = (i) => i.parts[0].title ?? "";
 

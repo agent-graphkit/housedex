@@ -32,7 +32,7 @@ You need Home Assistant 2026.12 or later and access to its configuration folder.
        - type: custom:housedex-graph-card
    ```
 
-To update, replace that folder with the new one, and restart Home Assistant. Update Housedex first: this version needs a Housedex that uses GraphKit 0.2.0 or later.
+To update, replace that folder with the new one, and restart Home Assistant. Update Housedex first: this version needs a Housedex that uses GraphKit 0.3.0 or later.
 
 ## What you see
 
@@ -51,7 +51,7 @@ You need to be an administrator of Home Assistant, and signed in. A long-lived a
 - **Add** starts with nothing but a name.
 - **Link to…** links two items. The cross next to a link removes it.
 - **Rename** and **Remove** are at the bottom of the details. Remove takes a thing out of the graph. The file, page or device stays where it is.
-- **To approve** holds what your assistant and your connected apps suggest. Nothing there counts until you accept it.
+- **To approve** holds what your assistant and your connected apps suggest. Nothing there counts until you accept it. A change to a text, such as the page about an appliance, shows the text now and the new text with the changed words marked. For a page in another app, an agent makes the change after you accept it.
 
 What you do yourself counts at once. There is no undo, but you can link and add again.
 
@@ -74,6 +74,7 @@ The card is plain JavaScript that Home Assistant serves as it is. Only the libra
 | `space.js` | The whole home, with 3d-force-graph |
 | `cards.js` | One thing, with React Flow and ELK.js |
 | `edit.js` | Decides what can be added and linked, and says what waits. Has tests too |
+| `words.js` | Finds the words that differ between an old and a new text |
 | `card.js`, `style.js` | The card around them |
 
 The drawing and the Python side have no automated test: try a change in a real Home Assistant.
