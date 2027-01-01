@@ -11,7 +11,7 @@ The product knowledge base, the blueprint, lives in `agent-graphkit/graphkit` un
 | Folder | What it is |
 |---|---|
 | `program/` | The app definition and the `housedex` and `housedex-mcp` entry points |
-| `model-pack/` | The starting model that the first start copies into a workspace |
+| `model-pack/` | The starting model, with the writing templates and the guidance per domain, that the first start copies into a workspace |
 | `container/` | The container image, its entry points and its tests |
 | `custom_components/housedex/`, `hacs.json` | The Home Assistant integration and card, which HACS installs from a release |
 | `home-assistant/` | The build of the card's drawing libraries, and the card's tests |
