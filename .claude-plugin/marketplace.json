@@ -1,0 +1,12 @@
+{
+  "name": "housedex",
+  "description": "The Housedex plugin for Claude Code.",
+  "owner": { "name": "benvdbergh" },
+  "plugins": [
+    {
+      "name": "housedex",
+      "source": "./plugin",
+      "description": "Claude looks things up in Housedex before it answers, and Housedex learns from your conversations."
+    }
+  ]
+}
