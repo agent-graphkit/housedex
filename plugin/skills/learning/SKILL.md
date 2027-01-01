@@ -10,7 +10,7 @@ The user typed this command to see or change where Housedex learns from their co
 Run this once, as it is, with the one word below that fits, and tell the user in one sentence what it answers. Without a word, use `status`. Change nothing else.
 
 ```sh
-node "${CLAUDE_PLUGIN_ROOT}/scripts/plugin.mjs" learning <word> "--workspace=${user_config.workspace}" "--container=${user_config.container}"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/plugin.mjs" learning <word> '--workspace=${user_config.workspace}' '--container=${user_config.container}'
 ```
 
 | Word | What it does |
