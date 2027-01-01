@@ -53,7 +53,7 @@ Housedex is built on the GraphKit platform, which it installs from npm as [`agen
 
 | Folder | What |
 | --- | --- |
-| `model-pack/` | The starting model: domains, types and relations. The first start copies it into your workspace, and from then on it is yours |
+| `model-pack/` | The starting model: domains, types and relations, and what a good text about an appliance or a recipe contains. The first start copies it into your workspace, and from then on it is yours |
 | `program/` | What `housedex` and `housedex-mcp` run: the platform with Housedex's choices |
 | `container/` | The container image, and [how to run it](container/README.md) |
 | `custom_components/housedex/` | The Home Assistant component and card that show the graph in a [dashboard](home-assistant/README.md). HACS installs it from each release |

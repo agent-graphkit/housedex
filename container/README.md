@@ -123,6 +123,12 @@ When an item is missing in two runs in a row, its source is marked as gone. Noth
 
 The container needs a network on which it can reach Home Assistant. The one in `compose.yaml` has no way out, so follow the comments there. If your Home Assistant uses `https` with its own certificate authority, mount that certificate and name it in `NODE_EXTRA_CA_CERTS`.
 
+## Writing about your things
+
+The starting model has a template for the text about an appliance and a recipe (`model/templates/`) and guidance for the domains inventory and recipes (`model/domains/`). Agents use them when you ask them to write such a text. They are yours: change them until they describe the texts that you like.
+
+Your workspace keeps the model it started with. To add them to an older workspace, copy both folders from the [starting model](../model-pack/model), and add the two `template` lines to `Appliance` and `Recipe` in `model/types.yaml`.
+
 ## Connect Grocy
 
 Housedex can list the recipes, products, locations, stores and equipment of Grocy, each with its name and a link to its page, and which products a recipe uses. It reads no stock, amounts or prices into the graph, and it changes nothing in Grocy. It was checked with Grocy 4.7.1.

@@ -1,9 +1,11 @@
 # Add a type only when a question needs it. Four domains have none yet.
+# A template says what a good text about such a thing contains. Agents read it before they write one.
 - name: Appliance
   prefix: APL
   domain: inventory
   label: Appliance
   description: A machine that the household owns, such as a dishwasher
+  template: templates/appliance.md
 - name: Item
   prefix: ITM
   domain: inventory
@@ -19,6 +21,7 @@
   domain: recipes
   label: Recipe
   description: Something that the household cooks or bakes
+  template: templates/recipe.md
 - name: Place
   prefix: PLC
   domain: home

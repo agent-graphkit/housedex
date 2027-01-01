@@ -109,7 +109,7 @@ async function everything(container: string): Promise<{ nodes: string[]; edges: 
     nodes: await rows("MATCH (n) RETURN n.id AS id, n.type AS type, n.title AS title, n.status AS status"),
     edges: await rows("MATCH (a)-[e]->(b) RETURN e.id AS id, e.type AS type, a.id AS a, b.id AS b, e.status AS status"),
     review: (await call("list_review_items", {})).items,
-    files: await docker("exec", container, "sh", "-c", "sha256sum workspace.yaml model/* files/*"),
+    files: await docker("exec", container, "sh", "-c", "find workspace.yaml model files -type f -exec sha256sum {} + | sort"),
   };
 }
 
@@ -117,7 +117,8 @@ describe.skipIf(IMAGE === "")("the container image", { timeout: 120_000 }, () =>
   // covers: AC-082.5, AC-082.6
   it("AC-082.5, AC-082.6 starts on an empty volume without any network, and search, context and a proposal work", async () => {
     const name = await start("--network", "none");
-    expect((await docker("exec", name, "ls", "/data/model")).split("\n")).toEqual(["domains.yaml", "relations.yaml", "types.yaml"]);
+    const files = (await docker("exec", name, "sh", "-c", "cd /data/model && find . -type f")).split("\n").map((f) => f.replace("./", ""));
+    expect(files.sort()).toEqual(["domains.yaml", "domains/inventory.md", "domains/recipes.md", "relations.yaml", "templates/appliance.md", "templates/recipe.md", "types.yaml"]);
     const call = await agent(name);
     const created = await call("create_node", { type: "Appliance", title: "Dishwasher", evidence: ["the user said so"] });
     expect(JSON.stringify(created)).toContain("APL-");

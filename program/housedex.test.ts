@@ -39,6 +39,17 @@ describe("the model pack", () => {
 
 describe("a new workspace", () => {
   // covers: AC-082.5
+  // covers: AC-096.4 (the files; GraphKit's tests check that an agent gets their text)
+  it("AC-096.4 has a template for appliances and recipes, and guidance for their domains", () => {
+    const { types } = loadModel(PACK);
+    const withTemplate = types.filter((t) => t.template !== undefined);
+    expect(withTemplate.map((t) => t.name)).toEqual(["Appliance", "Recipe"]);
+    for (const { template, domain } of withTemplate) {
+      expect(readFileSync(join(PACK, "model", template!), "utf8")).toMatch(/^# .+\n/);
+      expect(readFileSync(join(PACK, "model", "domains", `${domain}.md`), "utf8")).toMatch(/^# .+\n/);
+    }
+  });
+
   it("AC-082.5 comes from the pack in an empty folder, and never changes after that", () => {
     const dir = temp();
     expect(createWorkspace(dir)).toBe("created");
