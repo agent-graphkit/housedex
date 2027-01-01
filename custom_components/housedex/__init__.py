@@ -37,10 +37,11 @@ TIMEOUT = aiohttp.ClientTimeout(total=15)
 
 NODE_FIELDS = ("id", "kind", "type", "type_label", "domain", "title", "status", "path", "source_kind")
 EDGE_FIELDS = ("id", "type", "from", "to", "status")
-REVIEW_FIELDS = ("id", "kind", "title", "proposal", "original", "replaces", "evidence", "nodes", "batch")
+REVIEW_FIELDS = ("id", "kind", "title", "proposal", "original", "replaces", "evidence", "nodes", "batch", "content")
 
 ID = vol.All(cv.string, vol.Match(r"^[A-Za-z0-9_.-]{1,200}\Z"))
-QUEUE_ID = vol.All(cv.string, vol.Match(r"^(edge|node):[A-Za-z0-9_.-]{1,200}\Z"))
+QUEUE_ID = vol.All(cv.string, vol.Match(r"^(edge|node|content):[A-Za-z0-9_.-]{1,200}\Z"))
+TEXT_ID = vol.All(cv.string, vol.Match(r"^content:[A-Za-z0-9_.-]{1,200}\Z"))
 # The version of the Housedex API that these calls are written for.
 API_VERSION = "2"
 NAME = vol.All(cv.string, vol.Strip, vol.Length(min=1, max=200))
@@ -157,6 +158,12 @@ class Housedex:
         answer = await self._call("POST", "/proposals/decide", body)
         return {"decided": len(answer.get("results", [])), "skipped": len(answer.get("skipped", []))}
 
+    async def accept_text(self, msg: dict[str, Any]) -> dict[str, Any]:
+        """Accept one change to a text. Housedex checks the text first, so it goes on its own."""
+        answer = await self._call("POST", f"/proposals/{quote(msg['text'], safe='')}/decide", {"decision": "confirm"})
+        content = answer.get("content") or {}
+        return {"status": content.get("status"), "reason": content.get("reason")}
+
     async def _set_edges(self, start: str, edges: list[dict[str, Any]]) -> None:
         answer = await self._call("POST", f"/nodes/{quote(start, safe='')}/edges", {"edges": edges})
         for result in answer["results"]:
@@ -234,6 +241,7 @@ PERSON_COMMANDS: tuple[tuple[str, dict[Any, Any], Act], ...] = (
         {vol.Required("accept"): bool, vol.Required("ids"): vol.All([QUEUE_ID], vol.Length(min=1, max=2000))},
         Housedex.decide,
     ),
+    ("accept_text", {vol.Required("text"): TEXT_ID}, Housedex.accept_text),
 )
 
 

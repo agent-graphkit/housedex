@@ -111,4 +111,42 @@ describe("what waits", () => {
     expect(together([link], true)).toEqual(["node:ITM-x", "edge:2"]);
     expect(together([link], false)).toEqual(["edge:2"]);
   });
+
+  describe("a change to a text (FEAT-096)", () => {
+    const text = (content: object = {}, proposal: object = {}) => ({
+      id: "content:MEM-1", kind: "content", title: "Dishwasher", evidence: [], batch: "S", nodes: [],
+      proposal: { about: "APL-dishwasher", home: "SRC-notion", status: "waiting", rationale: "The filter was replaced.", ...proposal },
+      content: {
+        home: { id: "SRC-notion", kind: "source", title: "Dishwasher page", where: "https://notion.so/dishwasher", app: "notion" },
+        current: "Clean the filter each month.", proposed: "Clean the filter each week.", reason: null, can_accept: true, on_accept: "agent_writes",
+        memories: [{ id: "MEM-2", statement: "The filter clogs within two weeks", detail: null, at: "2026-12-30T10:00:00Z" }], ...content,
+      },
+    });
+    const shown = (item: object) => {
+      const { groups, count } = waiting(home(), { batches: review.batches, items: [item] });
+      return { count, group: groups[0], item: groups[0].items[0] };
+    };
+
+    it("shows the thing, where its text lives, the changed words and what is behind it, and never accepts it with others", () => {
+      const { count, group, item } = shown(text());
+      expect([count, group.title, group.single]).toEqual([1, "Changes to texts", true]);
+      expect(item).toMatchObject({ parts: [{ id: "APL-dishwasher", title: "Dishwasher" }], about: "In Notion: Dishwasher page", href: "https://notion.so/dishwasher", canAccept: true, says: "If you accept: an agent changes the page in Notion." });
+      expect(item.before.filter((s: any) => s.changed)).toEqual([{ text: "month", changed: true }]);
+      expect(item.after.filter((s: any) => s.changed)).toEqual([{ text: "week", changed: true }]);
+      expect(item.behind).toEqual([{ text: "The filter clogs within two weeks", at: "2026-12-30T10:00:00Z" }]);
+      expect(together([item], false)).toEqual(["content:MEM-1"]);
+    });
+
+    it("AC-096.8 shows an accepted one as not yet written, and no longer counts it", () => {
+      const { count, item } = shown(text({ can_accept: false }, { status: "accepted" }));
+      expect([count, item.canAccept, item.says]).toEqual([0, false, "Accepted, not yet written. An agent changes the page in Notion."]);
+    });
+
+    it("AC-096.13 does not offer to accept a text that cannot be read, and shows the new one", () => {
+      const { item } = shown(text({ current: null, can_accept: false, reason: "The note cannot be read." }));
+      expect([item.canAccept, item.says, item.before]).toEqual([false, "The note cannot be read.", undefined]);
+      expect(item.after).toEqual([{ text: "Clean the filter each week.", changed: false }]);
+      expect(item.behind).toHaveLength(1);
+    });
+  });
 });

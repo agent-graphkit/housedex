@@ -467,7 +467,7 @@ class HousedexGraphCard extends HTMLElement {
     } else {
       s.form = null;
       if (select !== undefined && this.#home.byId.has(select)) Object.assign(s, { selected: select, trail: [] });
-      this.#toast(done);
+      this.#toast(typeof done === "function" ? done() : done);
     }
     this.#update(true);
     if (error === undefined) this.#$("panel").scrollTop = 0;
@@ -500,6 +500,7 @@ class HousedexGraphCard extends HTMLElement {
   }
 
   #decide(items, accept) {
+    if (accept && items[0].kind === "text") return this.#acceptText(items[0]);
     const ids = together(items, accept);
     this.#change(async (send) => {
       const { skipped } = await send("decide", { accept, ids });
@@ -507,17 +508,38 @@ class HousedexGraphCard extends HTMLElement {
     }, `${plural(ids.length, "suggestion")} ${accept ? "accepted" : "rejected"}`);
   }
 
+  #acceptText({ id }) {
+    let done = "The text is changed";
+    this.#change(async (send) => {
+      const { status, reason } = await send("accept_text", { text: id });
+      if (status === "rework") throw new Error(`Nothing was written. ${reason ?? "The text changed after this was suggested."}`);
+      if (status === "accepted") done = "Accepted. An agent still has to change the page";
+    }, () => done);
+  }
+
+  /** A change to a text: what it says now and what it would say, with the changed words marked. */
+  #textChange(x, part) {
+    const words = (spans, mark) => spans.map((s) => (s.changed ? `<${mark}>${esc(s.text)}</${mark}>` : esc(s.text))).join("");
+    const passage = (label, spans, mark) => (spans === undefined ? "" : `<div><h4>${label}</h4><p class="passage">${words(spans, mark)}</p></div>`);
+    const day = (at) => new Date(at).toLocaleDateString(this.#hass.locale?.language, { dateStyle: "medium" });
+    const place = x.href ? `<a href="${esc(x.href)}" target="_blank" rel="noopener noreferrer">${esc(x.about)}</a>` : esc(x.about);
+    return `<article class="text"><p>${esc(x.does)} ${x.parts.map(part).join(" ")}</p><small>${[place, esc(x.why)].filter(Boolean).join(". ")}</small>
+      <div class="passages">${passage("Text now", x.before, "del")}${passage("New text", x.after, "ins")}</div>
+      ${x.behind.length > 0 ? `<h4>Because of</h4><ul>${x.behind.map((b) => `<li>${esc(b.text)}${b.at ? ` <small>${esc(day(b.at))}</small>` : ""}</li>`).join("")}</ul>` : ""}
+      <div class="end"><small>${esc(x.says)}</small><div class="acts">${x.canAccept ? `<button class="plain yes" data-yes="${esc(x.id)}">${svg("check")}Accept</button>` : ""}<button class="plain" data-no="${esc(x.id)}">${svg("close")}Reject</button></div></div></article>`;
+  }
+
   #drawReview() {
-    const { groups, count } = this.#waiting, { sure } = this.#state, box = this.#$("review"), part = (x) => (typeof x === "string" ? esc(x) : x.id && this.#home.byId.has(x.id) ? `<button class="name" data-item="${esc(x.id)}">${esc(x.title)}</button>` : `<b>${esc(x.title)}</b>`);
+    const { groups } = this.#waiting, { sure } = this.#state, box = this.#$("review"), part = (x) => (typeof x === "string" ? esc(x) : x.id && this.#home.byId.has(x.id) ? `<button class="name" data-item="${esc(x.id)}">${esc(x.title)}</button>` : `<b>${esc(x.title)}</b>`);
     let room = LONGEST_LIST;
     const at = box.scrollTop;
-    box.innerHTML = count === 0 ? `<div class="none"><h3>Nothing to approve</h3><p>Suggestions from your assistant and your connected apps show up here.</p></div>` : `<p class="about">Nothing here counts until you accept it. What you reject is not suggested again.</p>${groups.map((g, i) => {
+    box.innerHTML = groups.length === 0 ? `<div class="none"><h3>Nothing to approve</h3><p>Suggestions from your assistant and your connected apps show up here.</p></div>` : `<p class="about">Nothing here counts until you accept it. What you reject is not suggested again.</p>${groups.map((g, i) => {
       const shown = g.items.slice(0, Math.max(room, 0)), n = g.items.length;
       room -= shown.length;
       const all = sure?.group === i
         ? `<span class="ask">${sure.accept ? "Accept" : "Reject"} all ${n}?</span><button class="main" data-sure="${i}">Yes, ${sure.accept ? "accept" : "reject"}</button><button class="plain" data-do="unsure">No</button>`
         : `<button class="plain" data-all-yes="${i}">Accept all</button><button class="plain" data-all-no="${i}">Reject all</button>`;
-      return `<section><div class="group"><div><h3>${esc(g.title)}</h3><p>${esc([plural(n, "suggestion"), g.why].filter(Boolean).join(". "))}</p></div>${n > 1 ? `<div class="acts">${all}</div>` : ""}</div>${shown.map((x) => `<div class="wait"><div><p>${x.does ? `${esc(x.does)} ` : ""}${x.parts.map(part).join(" ")}</p><small>${esc([x.about, x.why, x.needs.length > 0 ? `Accepting it also adds ${x.parts.filter((y) => x.needs.includes(`node:${y.id}`)).map((y) => y.title).join(" and ")}` : ""].filter(Boolean).join(". "))}</small></div><div class="acts"><button class="plain yes" data-yes="${esc(x.id)}">${svg("check")}Accept</button><button class="plain" data-no="${esc(x.id)}">${svg("close")}Reject</button></div></div>`).join("")}${shown.length < n ? `<p class="about">${n - shown.length} more show here once you have decided these.</p>` : ""}</section>`;
+      return `<section><div class="group"><div><h3>${esc(g.title)}</h3><p>${esc([plural(n, "suggestion"), g.why].filter(Boolean).join(". "))}</p></div>${n > 1 && !g.single ? `<div class="acts">${all}</div>` : ""}</div>${shown.map((x) => x.kind === "text" ? this.#textChange(x, part) : `<div class="wait"><div><p>${x.does ? `${esc(x.does)} ` : ""}${x.parts.map(part).join(" ")}</p><small>${esc([x.about, x.why, x.needs.length > 0 ? `Accepting it also adds ${x.parts.filter((y) => x.needs.includes(`node:${y.id}`)).map((y) => y.title).join(" and ")}` : ""].filter(Boolean).join(". "))}</small></div><div class="acts"><button class="plain yes" data-yes="${esc(x.id)}">${svg("check")}Accept</button><button class="plain" data-no="${esc(x.id)}">${svg("close")}Reject</button></div></div>`).join("")}${shown.length < n ? `<p class="about">${n - shown.length} more show here once you have decided these.</p>` : ""}</section>`;
     }).join("")}`;
     box.scrollTop = at;
     this.#$("count").textContent = "";

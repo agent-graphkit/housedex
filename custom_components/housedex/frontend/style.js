@@ -139,6 +139,12 @@ main.panel #review{right:372px}
 .ask{font-weight:600;padding:0!important}
 .wait{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 .wait p{margin:0;line-height:1.5}
+.text{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.text p{margin:0;line-height:1.5}.text a{color:inherit;text-underline-offset:3px}.text small{color:var(--soft);font-size:13px}.text h4{margin:12px 0 4px;font-size:13px}.text ul{margin:0;padding-left:18px}
+.passages{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 14px}
+.text .passage{white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-weight:400}
+.passage del{background:color-mix(in srgb,var(--error-color,#B3261E) 16%,transparent)}.passage ins{background:color-mix(in srgb,var(--success-color,#2E7D32) 20%,transparent);text-underline-offset:3px}
+.end{display:flex;align-items:center;gap:14px;margin-top:12px}.end>small{flex:1}
 .name{font-weight:700;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.name:hover{color:var(--accent)}
 .plain.yes{color:var(--accent);border-color:var(--accent)}
 .none{text-align:center;padding-top:18vh;color:var(--soft)}.none h3{color:var(--ink)}
@@ -171,7 +177,7 @@ main.closed #note{left:20px}
 .small input[type=search]{font-size:16px}
 .small form input,.small form select{font-size:16px;min-height:44px}
 .small #review,.small main.panel #review{inset:0;padding:4px 12px 24px}
-.small #review .group,.small .wait{flex-direction:column;align-items:stretch;gap:10px}
+.small #review .group,.small .wait,.small .end{flex-direction:column;align-items:stretch;gap:10px}
 .small #review .acts>*{flex:1}.small #review .ask{flex:none}
 .small #toast{bottom:auto;top:12px;width:max-content}
 .small .row{padding-block:10px}
