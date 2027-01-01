@@ -1,0 +1,29 @@
+{
+  "name": "housedex",
+  "version": "0.5.0",
+  "description": "Grok looks things up in Housedex before it answers, and Housedex learns from your conversations.",
+  "author": {
+    "name": "benvdbergh",
+    "url": "https://github.com/benvdbergh"
+  },
+  "homepage": "https://github.com/agent-graphkit/housedex#readme",
+  "repository": "https://github.com/agent-graphkit/housedex",
+  "license": "MIT",
+  "keywords": [
+    "knowledge-graph",
+    "memory",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "rules": "./rules/",
+  "hooks": "./hooks/agents-window.json",
+  "mcpServers": {
+    "housedex": {
+      "command": "node",
+      "args": [
+        "${CURSOR_PLUGIN_ROOT}/scripts/plugin.mjs",
+        "mcp"
+      ]
+    }
+  }
+}

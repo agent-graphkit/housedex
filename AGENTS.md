@@ -16,7 +16,7 @@ The product knowledge base, the blueprint, lives in `agent-graphkit/graphkit` un
 | `custom_components/housedex/`, `hacs.json` | The Home Assistant integration and card, which HACS installs from a release |
 | `home-assistant/` | The build of the card's drawing libraries, and the card's tests |
 | `fixtures/` | A fictional household for tests |
-| `plugin/`, `.claude-plugin/` | The Claude Code plugin, which the platform generates, and the marketplace that lists it |
+| `plugin/`, `.claude-plugin/` | The plugin for Claude Code, Grok Build and Hermes, which the platform generates, and the marketplace that lists it |
 | `tools/` | The bundler of the container image, and the plugin generator |
 
 ## Rules

@@ -1,13 +1,14 @@
 // FEAT-095: the Claude Code plugin is what the platform builds for Housedex, its marketplace, and the release
 // stamp. The platform tests what the plugin's program does.
-import { readdirSync, readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { expectedPlugin } from "agent-graphkit/agent-kit/plugin";
 import { APP } from "../../program/app.ts";
 import { PLUGIN } from "./generate.ts";
-import { MANIFEST, stampVersion } from "./stamp-version.ts";
+import { MANIFEST, stampPlugin, stampVersion } from "./stamp-version.ts";
 
 const ROOT = process.cwd();
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8")) as Record<string, any>;
@@ -53,6 +54,20 @@ describe("FEAT-095 Claude Code plugin", () => {
     expect(job.needs).toEqual(["version", "publish"]);
     const script = (job.steps as { run?: string }[]).map((step) => step.run ?? "").join("\n");
     expect(script).toContain('node tools/plugin/stamp-version.ts "$VERSION"');
+    expect(script).toContain("git add plugin\n");
     expect(script).toContain("git push origin HEAD:main");
+  });
+
+  it("the release stamps the manifest of every agent, so plugin/ still holds what the platform builds", () => {
+    const dir = mkdtempSync(join(tmpdir(), "plugin-"));
+    try {
+      cpSync(PLUGIN, dir, { recursive: true });
+      stampPlugin(dir, "1.2.3");
+      const expected = expectedPlugin(APP, dir);
+      expect(expected.filter((f) => f.content.includes("1.2.3")).map((f) => f.path).sort()).toEqual([".claude-plugin/plugin.json", ".cursor-plugin/plugin.json", ".grok-plugin/plugin.json", "plugin.yaml"]);
+      for (const { path, content } of expected) expect([path, readFileSync(join(dir, path), "utf8").replaceAll("\r\n", "\n")]).toEqual([path, content]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -1,5 +1,5 @@
 {
-  "description": "Looks things up in Housedex before Claude answers, and hands the conversation over afterwards.",
+  "description": "Looks things up in Housedex before the agent answers, and hands the conversation over afterwards.",
   "hooks": {
     "SessionStart": [
       {

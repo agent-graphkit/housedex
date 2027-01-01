@@ -6,7 +6,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The longest a message waits for the look-up. The hook's own timeout in hooks.json is only a second guard. */
@@ -20,6 +20,9 @@ const SESSION_DAYS = 7;
 /** Set by whoever starts a learning run, so that the run does not learn from itself. */
 const LEARNING_RUN = "GRAPHKIT_LEARNING_RUN";
 const NOBODY = "nobody";
+const HERMES = "hermes";
+/** Runs a hook's work in a process of its own, for an agent that would wait for it. */
+const DETACHED = "--detached";
 
 /** @returns {{ name: string, command: string, npmPackage?: string, container?: string }} */
 export function readApp() {
@@ -35,6 +38,25 @@ export function setting(env, name) {
     if (typeof value === "string" && !value.trim().startsWith("${")) return value.trim();
   }
   return undefined;
+}
+
+/**
+ * The environment with the settings of ~/.graphkit/settings.json, for an agent that cannot ask for a plugin's
+ * settings: `{ "<command>": { "workspace": "...", "profile": "...", "container": "..." } }`. The agent's own win.
+ */
+function withSettingsFile(app, env) {
+  let own;
+  try {
+    own = JSON.parse(readFileSync(join(home(), "settings.json"), "utf8"))[app.command];
+  } catch {
+    return env;
+  }
+  const filled = { ...env };
+  for (const name of ["WORKSPACE", "PROFILE", "CONTAINER"]) {
+    const value = own?.[name.toLowerCase()];
+    if (typeof value === "string" && setting(env, name) === undefined) filled[`GRAPHKIT_PLUGIN_${name}`] = value;
+  }
+  return filled;
 }
 
 function envValue(env, name) {
@@ -126,7 +148,7 @@ const profileArgs = (env) => {
 };
 
 /** The folder of the project. Without a workspace setting, the app looks for a workspace from here. */
-const projectOf = (env, input = {}) => env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
+const projectOf = (env, input = {}) => (input.agent === HERMES ? input.cwd : env.CLAUDE_PROJECT_DIR || input.workspace_roots?.[0] || input.cwd) || process.cwd();
 
 /** Run one of the app's commands and return what it prints; undefined when it fails, is missing or takes too long. */
 export function runApp(app, args, { env, cwd, input = "", ms }) {
@@ -215,10 +237,14 @@ function markSession(app, session, now = Date.now()) {
   }
 }
 
+/** Remember something about a session that only its first hook is told. The name cannot be an app's command. */
+const noteSession = (app, session, note) => writeFileSync(join(sessionDir(session), `.${app.command}-${note}`), "");
+const hasNote = (app, session, note) => existsSync(join(sessionDir(session), `.${app.command}-${note}`));
+
 /** The other apps whose plugin is on in this session. */
 function othersIn(app, session) {
   try {
-    return readdirSync(sessionDir(session)).filter((name) => name !== app.command);
+    return readdirSync(sessionDir(session)).filter((name) => name !== app.command && !name.startsWith("."));
   } catch {
     return [];
   }
@@ -230,7 +256,7 @@ export function mayListen(app, folder, session) {
 }
 
 /** The notice for a project where two apps could listen: for one of the plugins, once per project. */
-function noticeOnce(app, folder, session) {
+function noticeOnce(app, folder, session, how = typeCommand) {
   const others = othersIn(app, session);
   if (others.length === 0 || choiceFor(folder) !== undefined) return undefined;
   const told = join(home(), "told");
@@ -241,52 +267,138 @@ function noticeOnce(app, folder, session) {
     return undefined;
   }
   const apps = [app.command, ...others].sort();
-  return `The plugins of ${apps.join(" and ")} are both on in this project, so neither learns from your conversations here. To choose one, type ${apps.map((a) => `/${a}:learning here`).join(" or ")}. To choose neither, type /${app.command}:learning off.`;
+  return `The plugins of ${apps.join(" and ")} are both on in this project, so neither learns from your conversations here. ${how(app, apps)}`;
+}
+const typeCommand = (app, apps) => `To choose one, type ${apps.map((a) => `/${a}:learning here`).join(" or ")}. To choose neither, type /${app.command}:learning off.`;
+// The Agents Window has its own way to start a skill.
+const useSkill = () => "To choose one, use the skill learning of its plugin with the word here. To choose neither, use it with the word off.";
+
+// ---- The hooks of the agents -------------------------------------------------------------------
+// Four programs call the same hooks. What they send tells them apart; the environment does not, because an agent that
+// is started inside another one inherits its variables.
+//   claude-code  Claude Code. Takes the look-up before each message, and runs a hook in the background when asked.
+//   grok         Grok Build in the terminal. Reads Claude Code's plugins and hooks as they are, but drops the look-up
+//                and waits for every hook (seen in 1.0.122).
+//   cursor       Grok Build's Agents Window, the former Cursor. Takes text for the agent only when a session starts.
+//   hermes       Hermes, through the memory provider in __init__.py.
+
+export function programOf(input) {
+  if (input.agent === HERMES) return "hermes";
+  if (typeof input.cursor_version === "string") return "cursor";
+  return typeof input.hookEventName === "string" ? "grok" : "claude-code";
 }
 
-// ---- The hooks of Claude Code ---------------------------------------------------------------
+/** The name that a conversation is stored under. */
+const agentName = (program) => (program === "grok" || program === "cursor" ? "grok-build" : program);
+
+const sessionOf = (input) => {
+  const session = programOf(input) === "cursor" ? (input.conversation_id ?? input.session_id) : input.session_id;
+  return typeof session === "string" && session !== "" ? session : undefined;
+};
 
 /**
- * True for a conversation between a person and an agent. Claude Code says so in two variables that its documentation
- * does not name (seen in 2.1.358): `claude -p` and scheduled runs have ATTENDED 0 and an entry point that starts with sdk.
+ * Grok Build writes the kind of a session next to its transcript: none for a conversation, "headless" for `grok -p`
+ * (seen in 1.0.122). The file can come a moment after the first hook.
  */
-export function isAttended(env) {
-  if (env[LEARNING_RUN]) return false;
-  if (env.CLAUDE_CODE_SESSION_ATTENDED !== undefined) return env.CLAUDE_CODE_SESSION_ATTENDED === "1";
-  return !/^sdk/.test(env.CLAUDE_CODE_ENTRYPOINT ?? "");
+async function isGrokConversation(input) {
+  for (let tries = 0; tries < 10; tries++) {
+    try {
+      return (JSON.parse(readFileSync(join(dirname(input.transcript_path), "summary.json"), "utf8")).session_kind ?? null) === null;
+    } catch {
+      await new Promise((done) => setTimeout(done, 100));
+    }
+  }
+  return false;
 }
 
-/** What the person wrote, or undefined for this plugin's own command and for a notice that Claude Code sends as a message. */
+/** True for a conversation between a person and an agent. */
+export async function isAttended(app, input, env) {
+  if (env[LEARNING_RUN]) return false;
+  switch (programOf(input)) {
+    case "hermes":
+      return input.attended === true;
+    case "grok":
+      return isGrokConversation(input);
+    case "cursor":
+      return input.is_background_agent !== true && !hasNote(app, sessionOf(input) ?? "", "background");
+    default:
+      // Claude Code says so in two variables that its documentation does not name (seen in 2.1.358): `claude -p` and
+      // scheduled runs have ATTENDED 0 and an entry point that starts with sdk.
+      if (env.CLAUDE_CODE_SESSION_ATTENDED !== undefined) return env.CLAUDE_CODE_SESSION_ATTENDED === "1";
+      return !/^sdk/.test(env.CLAUDE_CODE_ENTRYPOINT ?? "");
+  }
+}
+
+/** What the person wrote, or undefined for this plugin's own command and for a notice that the agent's program sends as a message. */
 export function messageOf(app, input) {
   const { prompt } = input;
   if (typeof prompt !== "string" || prompt.trim() === "") return undefined;
-  if (["<task-notification>", `/${app.command}:learning`, `/${app.command}:${app.command}-reflect`].some((start) => prompt.trimStart().startsWith(start))) return undefined;
-  return prompt;
+  const notPersons = ["<task-notification>", "<system-reminder>", "<system_reminder>", `/${app.command}:learning`, `/${app.command}:${app.command}-reflect`];
+  return notPersons.some((start) => prompt.trimStart().startsWith(start)) ? undefined : prompt;
 }
 
 /** The turn to hand over from a hook's input, or undefined when there is none. */
 export function turnOf(app, input) {
-  const { session_id: session, prompt_id: prompt } = input;
-  const speaker = input.hook_event_name === "Stop" ? "agent" : "person";
-  const text = speaker === "agent" ? input.last_assistant_message : messageOf(app, input);
+  const program = programOf(input);
+  const session = sessionOf(input);
+  const prompt = input.prompt_id ?? input.promptId ?? input.generation_id;
+  const speaker = ["Stop", "afterAgentResponse"].includes(input.hook_event_name) ? "agent" : "person";
+  const text = speaker === "person" ? messageOf(app, input) : program === "cursor" ? input.text : input.last_assistant_message;
   // A subagent's work is not part of the conversation.
-  if (typeof session !== "string" || session === "" || input.agent_id !== undefined || typeof text !== "string" || text.trim() === "") return undefined;
+  if (session === undefined || input.agent_id !== undefined || typeof text !== "string" || text.trim() === "") return undefined;
   // The same message has the same ID, so it is stored once, also when the plugin is installed twice.
-  return { agent: "claude-code", session, turn_id: typeof prompt === "string" ? key(JSON.stringify([session, prompt, speaker, text])) : randomUUID(), speaker, text };
+  return { agent: agentName(program), session, turn_id: typeof prompt === "string" ? key(JSON.stringify([session, prompt, speaker, text])) : randomUUID(), speaker, text };
+}
+
+/** Do a hook's work in a process of its own, so that the agent goes on. True when it was passed on. */
+async function passOn(name, input) {
+  const program = programOf(input);
+  if ((program !== "grok" && program !== "cursor") || process.argv.includes(DETACHED)) return false;
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), name, DETACHED], { stdio: ["pipe", "ignore", "ignore"], detached: true, windowsHide: true });
+  await new Promise((done) => {
+    child.on("error", done);
+    child.stdin.on("error", done);
+    child.stdin.end(JSON.stringify(input), done);
+  });
+  child.unref();
+  return true;
+}
+
+const overdue = (app, input, env) => runApp(app, ["learning", "status", "--overdue"], { env, cwd: projectOf(env, input), ms: LOOK_UP_MS });
+const lookUp = (app, input, env, message) => runApp(app, ["context", ...profileArgs(env)], { env, cwd: projectOf(env, input), input: message, ms: LOOK_UP_MS });
+
+/**
+ * The start of a session in the Agents Window, the only moment when it takes text for the agent. There is no message
+ * yet, so the look-up is about the project, by the name of its folder. The agent passes on what the user must know.
+ */
+async function startInAgentsWindow(app, input, env) {
+  const session = sessionOf(input);
+  const folder = projectOf(env, input);
+  const attended = await isAttended(app, input, env);
+  if (session !== undefined && !attended) noteSession(app, session, "background");
+  const [found, waits] = await Promise.all([lookUp(app, input, env, basename(folder)), attended ? overdue(app, input, env) : undefined]);
+  const notice = attended && session !== undefined ? noticeOnce(app, folder, session, useSkill) : undefined;
+  const tell = [waits && `${app.name}: ${waits} To do it now, use the skill ${app.command}-reflect.`, notice].filter(Boolean);
+  const parts = [found, ...tell.map((text) => `Tell the user this in your first answer: ${text}`)].filter(Boolean);
+  return parts.length === 0 ? undefined : { additional_context: parts.join("\n\n").slice(0, MAX_CONTEXT_CHARS) };
 }
 
 const hooks = {
   /** Before the first message: say that this plugin is on, and tell the user when conversations wait too long. */
   async "session-start"(app, input, env) {
-    if (typeof input.session_id === "string") markSession(app, input.session_id);
-    if (!isAttended(env)) return;
-    const waits = await runApp(app, ["learning", "status", "--overdue"], { env, cwd: projectOf(env, input), ms: LOOK_UP_MS });
+    const session = sessionOf(input);
+    if (session !== undefined) markSession(app, session);
+    if (programOf(input) === "cursor") return startInAgentsWindow(app, input, env);
+    // Grok Build writes what kind of session it is only later. In a run without a person the message does no harm.
+    if (env[LEARNING_RUN] || (programOf(input) !== "grok" && !(await isAttended(app, input, env)))) return;
+    const waits = await overdue(app, input, env);
     return waits ? { systemMessage: `${app.name}: ${waits} To do it now, type /${app.command}:${app.command}-reflect.` } : undefined;
   },
 
+  /** Start the app, so that the first look-up finds it. */
   async warm(app, input, env) {
     // A container runs the app itself.
-    if (containerOf(app, env) || env[LEARNING_RUN]) return;
+    if (containerOf(app, env) || env[LEARNING_RUN] || (await passOn("warm", input))) return;
     await runApp(app, ["context", "--start"], { env, cwd: projectOf(env, input), ms: START_MS });
   },
 
@@ -294,12 +406,13 @@ const hooks = {
   async "look-up"(app, input, env) {
     const message = env[LEARNING_RUN] ? undefined : messageOf(app, input);
     if (message === undefined) return;
-    const folder = projectOf(env, input);
-    const found = await runApp(app, ["context", ...profileArgs(env)], { env, cwd: folder, input: message, ms: LOOK_UP_MS });
+    // Grok Build would drop the answer, so its user does not wait for one.
+    const found = programOf(input) === "grok" ? undefined : await lookUp(app, input, env, message);
     let notice;
     try {
-      markSession(app, input.session_id);
-      if (isAttended(env)) notice = noticeOnce(app, folder, input.session_id);
+      const session = sessionOf(input);
+      markSession(app, session);
+      if (await isAttended(app, input, env)) notice = noticeOnce(app, projectOf(env, input), session);
     } catch {
       // Without the notice the look-up still counts.
     }
@@ -312,9 +425,18 @@ const hooks = {
 
   /** In the background: hand over what the person wrote, or what the agent answered. */
   async "hand-over"(app, input, env) {
-    const turn = isAttended(env) ? turnOf(app, input) : undefined;
+    const turn = turnOf(app, input);
+    if (turn === undefined) return;
+    if (programOf(input) === "cursor" && !process.argv.includes(DETACHED)) {
+      // The Agents Window does not say whose answer it is. Only a session in which a person wrote is a conversation.
+      if (turn.speaker === "person") {
+        markSession(app, turn.session);
+        noteSession(app, turn.session, "person");
+      } else if (!hasNote(app, turn.session, "person")) return;
+    }
+    if (await passOn("hand-over", input)) return;
     const folder = projectOf(env, input);
-    if (turn === undefined || !mayListen(app, folder, turn.session)) return;
+    if (!(await isAttended(app, input, env)) || !mayListen(app, folder, turn.session)) return;
     await runApp(app, ["conversation", "record"], { env, cwd: folder, input: JSON.stringify(turn), ms: HAND_OVER_MS });
   },
 };
@@ -323,7 +445,8 @@ async function runHook(name, app, env) {
   try {
     const chunks = [];
     for await (const chunk of process.stdin) chunks.push(chunk);
-    const answer = await hooks[name](app, JSON.parse(Buffer.concat(chunks).toString("utf8")), env);
+    const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    const answer = await hooks[name](app, input, programOf(input) === "claude-code" ? env : withSettingsFile(app, env));
     if (answer) writeSync(1, JSON.stringify(answer));
   } catch {
     // The message goes through as if there were no plugin.
@@ -341,7 +464,9 @@ function withOptions(args, env) {
 }
 
 async function learning(app, args, given) {
-  const { words, env } = withOptions(args, given);
+  const options = withOptions(args, given);
+  const { words } = options;
+  const env = withSettingsFile(app, options.env);
   const [action = "status", path] = words;
   const folder = path === undefined ? projectOf(env) : resolve(path);
   if (action === "pause" || action === "resume") {
@@ -403,7 +528,7 @@ function mcp(app, env) {
 
 export async function main([command, ...args], env = process.env) {
   if (Object.hasOwn(hooks, command ?? "")) return runHook(command, readApp(), env);
-  if (command === "mcp") return mcp(readApp(), env);
+  if (command === "mcp") return mcp(readApp(), withSettingsFile(readApp(), env));
   if (command === "learning") {
     try {
       process.exitCode = await learning(readApp(), args, env);

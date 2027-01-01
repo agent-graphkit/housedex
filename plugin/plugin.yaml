@@ -1,0 +1,4 @@
+name: housedex
+version: 0.5.0
+description: "Hermes looks things up in Housedex before it answers, and Housedex learns from your conversations."
+kind: exclusive

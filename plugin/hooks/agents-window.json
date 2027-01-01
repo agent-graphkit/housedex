@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/plugin.mjs\" session-start",
+        "timeout": 10
+      },
+      {
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/plugin.mjs\" warm",
+        "timeout": 5
+      }
+    ],
+    "beforeSubmitPrompt": [
+      {
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/plugin.mjs\" hand-over",
+        "timeout": 5
+      }
+    ],
+    "afterAgentResponse": [
+      {
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/plugin.mjs\" hand-over",
+        "timeout": 5
+      }
+    ]
+  }
+}
